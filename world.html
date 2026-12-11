@@ -9,11 +9,11 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=Hahmlet:wght@700&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="css/style.css?v=6">
+<link rel="stylesheet" href="css/style.css?v=7">
 <script src="js/config.js"></script>
 <!-- 활동 목록은 올릴 때마다 바로 보이도록 매번 새로 불러와요 -->
 <script>document.write('<script src="js/data.js?t=' + Date.now() + '"><\/script>');</script>
-<script src="js/common.js?v=6"></script>
+<script src="js/common.js?v=7"></script>
 <script>if (!EMW.getSession()) location.replace('index.html');</script>
 </head>
 <body>
@@ -28,6 +28,7 @@
         <button type="button" data-grade="2">2학년</button>
         <button type="button" data-grade="3">3학년</button>
       </div>
+      <button type="button" class="btn-line" id="lockBtn" hidden>반 별 설정</button>
       <span class="user-chip" id="userChip"></span>
       <button type="button" class="btn-line" id="studentBtn" hidden>학생 관리</button>
       <button type="button" class="btn-line" id="noticeBtn">공지</button>
@@ -128,6 +129,33 @@
   </div>
 </div>
 
+<!-- 선생님: 반 별 설정 (활동 열기/잠그기) -->
+<div class="modal" id="lockModal" hidden>
+  <div class="modal-card modal-wide" role="dialog" aria-modal="true" aria-labelledby="lockModalTitle">
+    <div class="modal-head">
+      <h2 class="modal-title" id="lockModalTitle">반 별 설정</h2>
+      <button type="button" class="btn-line btn-small" id="lockClose">닫기</button>
+    </div>
+    <p class="modal-lead lock-lead">반을 고른 뒤 활동을 열거나 잠그세요. 바꾸면 바로 저장되고, 학생 화면에는 30초 안에 반영돼요.</p>
+    <div class="lock-pick">
+      <div class="grade-switch lock-grade" id="lockGrade" role="group" aria-label="학년 고르기">
+        <button type="button" data-grade="1">1학년</button>
+        <button type="button" data-grade="2">2학년</button>
+        <button type="button" data-grade="3">3학년</button>
+      </div>
+      <div class="lock-classes" id="lockClasses" role="group" aria-label="반 고르기"></div>
+    </div>
+    <div class="lock-bar">
+      <p class="lock-status" id="lockStatus" role="status"></p>
+      <div class="lock-actions">
+        <button type="button" class="btn-line btn-small" id="lockAllOpen">모두 열기</button>
+        <button type="button" class="btn-line btn-small btn-danger" id="lockAllClose">모두 닫기</button>
+      </div>
+    </div>
+    <div class="modal-body lock-body" id="lockBody"></div>
+  </div>
+</div>
+
 <!-- 학생: 이름 입력 (이름 없이 가입한 계정) -->
 <div class="modal" id="nameModal" hidden>
   <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="nameModalTitle">
@@ -190,6 +218,7 @@
   let grade = isTeacher ? EMW.getTeacherGrade() : (Number(session.grade) || 1);
   let used = new Set([].concat(session.used || [], EMW.getPending(session.id)));
   let notices = Array.isArray(session.notices) ? session.notices : [];
+  let locked = new Set(Array.isArray(session.locked) ? session.locked : []);   // 학생: 우리 반에서 잠긴 활동
   let openIndex = -1;
 
   const $ = (id) => document.getElementById(id);
@@ -214,6 +243,9 @@
     boardModal: $('boardModal'), boardGame: $('boardGame'), boardClose: $('boardClose'), boardForm: $('boardForm'),
     boardGrade: $('boardGrade'), boardClass: $('boardClass'), boardStatus: $('boardStatus'), boardUpdated: $('boardUpdated'),
     boardRefresh: $('boardRefresh'), boardReset: $('boardReset'), boardBody: $('boardBody'),
+    lockBtn: $('lockBtn'), lockModal: $('lockModal'), lockClose: $('lockClose'), lockGrade: $('lockGrade'),
+    lockClasses: $('lockClasses'), lockStatus: $('lockStatus'), lockAllOpen: $('lockAllOpen'),
+    lockAllClose: $('lockAllClose'), lockBody: $('lockBody'),
   };
 
   EMW.drawChalk($('chalkLayer'));
@@ -228,6 +260,7 @@
   function saveCache() {
     session.used = Array.from(used);
     session.notices = notices;
+    if (!isTeacher) session.locked = Array.from(locked);
     EMW.setSession(session);
   }
 
@@ -257,6 +290,7 @@
     els.userChip.textContent = session.name ? `${session.id} ${session.name}` : session.id;
     els.userChip.hidden = isTeacher;
     els.studentBtn.hidden = !isTeacher;
+    els.lockBtn.hidden = !isTeacher;
     els.noticeBtn.textContent = isTeacher ? '공지 관리' : '공지';
     els.gradeSwitch.hidden = !isTeacher;
     els.gradeSwitch.querySelectorAll('button').forEach((b) => {
@@ -311,6 +345,17 @@
     foot.lastChild.setAttribute('aria-hidden', 'true');
     a.appendChild(foot);
     setActivityState(a, used.has(app.id));
+    if (!isTeacher && locked.has(app.id)) {
+      // 선생님이 잠근 활동: 열리지 않게 주소를 빼고 잠김 표시
+      a.classList.add('is-locked');
+      a.removeAttribute('href');
+      a.removeAttribute('target');
+      a.setAttribute('role', 'link');
+      a.setAttribute('aria-disabled', 'true');
+      a.tabIndex = 0;
+      a.querySelector('.activity-state').textContent = '🔒 선생님이 아직 열지 않았어요';
+      a.querySelector('.activity-open').textContent = '';
+    }
     li.appendChild(a);
     if (isTeacher && app.best) {
       a.classList.add('has-board');
@@ -392,10 +437,16 @@
     else openPanel(i);
   });
   els.scrim.addEventListener('click', closePanel);
+  els.panel.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target.classList && e.target.classList.contains('is-locked')) {
+      toast('🔒 선생님이 아직 열지 않은 활동이에요.');
+    }
+  });
 
   els.panel.addEventListener('click', (e) => {
     const a = e.target.closest('a.activity');
     if (!a) return;
+    if (a.classList.contains('is-locked')) { e.preventDefault(); toast('🔒 선생님이 아직 열지 않은 활동이에요.'); return; }
     const href = a.getAttribute('href');
     if (!href || href === '#') { e.preventDefault(); toast('이 활동은 아직 주소가 없어요.'); return; }
     if (isTeacher) return;
@@ -790,6 +841,221 @@
     }
   });
 
+  /* ---------- 학생: 우리 반 잠금 상태 ---------- */
+  const LOCK_REFRESH_MS = 30000;
+  let myLocksLoading = false;
+
+  async function loadMyLocks() {
+    if (isTeacher || myLocksLoading) return;
+    myLocksLoading = true;
+    const res = await EMW.api('getLocks', { id: session.id, token: session.token });
+    myLocksLoading = false;
+    if (res.ok) {
+      const next = new Set(Array.isArray(res.locked) ? res.locked.map(String) : []);
+      const same = next.size === locked.size && Array.from(next).every((x) => locked.has(x));
+      if (same) return;
+      locked = next;
+      saveCache();
+      if (openIndex >= 0) renderPanel();
+    } else if (res.error === 'AUTH') {
+      expire();
+    }
+    // 그 밖의 오류(인터넷 끊김, 서버 코드 업데이트 전)는 조용히 넘어가고 다음에 다시 확인해요
+  }
+
+  if (!isTeacher) {
+    setInterval(() => { if (document.visibilityState === 'visible') loadMyLocks(); }, LOCK_REFRESH_MS);
+  }
+
+  /* ---------- 선생님: 반 별 설정 ---------- */
+  const LOCK_CLASSES = 15;   // 1반 ~ 15반
+  const lockClassKey = 'emw.lockClass';
+  const lk = { grade: 1, cls: 1, locked: new Set(), loaded: false, dirty: false, timer: 0, saving: null, seq: 0 };
+
+  function setLockStatus(text, kind) {
+    els.lockStatus.textContent = text || '';
+    els.lockStatus.className = 'lock-status' + (kind ? ' is-' + kind : '');
+  }
+
+  function lockErrorText(code) {
+    return code === 'BAD_REQUEST'
+      ? '서버에 반 별 설정 기능이 아직 없어요. Apps Script 코드를 업데이트한 뒤 새 버전으로 배포해 주세요.'
+      : EMW.message(code);
+  }
+
+  function lockSummary() {
+    const total = gradeApps(lk.grade).length;
+    const n = gradeApps(lk.grade).filter((x) => lk.locked.has(x.app.id)).length;
+    if (!total) return `${lk.grade}학년 ${lk.cls}반`;
+    if (!n) return `${lk.grade}학년 ${lk.cls}반 · 활동 ${total}개 모두 열림`;
+    if (n === total) return `${lk.grade}학년 ${lk.cls}반 · 활동 ${total}개 모두 잠김`;
+    return `${lk.grade}학년 ${lk.cls}반 · ${total}개 중 ${total - n}개 열림, ${n}개 잠김`;
+  }
+
+  function renderLockPickers() {
+    els.lockGrade.querySelectorAll('button').forEach((b) => {
+      b.setAttribute('aria-pressed', String(Number(b.dataset.grade) === lk.grade));
+    });
+    if (!els.lockClasses.children.length) {
+      for (let c = 1; c <= LOCK_CLASSES; c++) {
+        const b = make('button', 'lock-class', `${c}반`);
+        b.type = 'button';
+        b.dataset.cls = String(c);
+        els.lockClasses.appendChild(b);
+      }
+    }
+    els.lockClasses.querySelectorAll('button').forEach((b) => {
+      b.setAttribute('aria-pressed', String(Number(b.dataset.cls) === lk.cls));
+    });
+  }
+
+  function renderLockList() {
+    const body = els.lockBody;
+    body.textContent = '';
+    const items = gradeApps(lk.grade);
+    const ready = lk.loaded && items.length > 0;
+    els.lockAllOpen.disabled = !ready;
+    els.lockAllClose.disabled = !ready;
+    if (!lk.loaded) return;
+    if (!items.length) {
+      body.appendChild(make('p', 'modal-empty', `${lk.grade}학년에는 아직 등록된 활동이 없어요.`));
+      return;
+    }
+    let lastUnit = -1;
+    items.forEach(({ app, unitIndex, unitName }) => {
+      if (unitIndex !== lastUnit) {
+        lastUnit = unitIndex;
+        body.appendChild(make('h3', 'lock-unit', `${unitIndex + 1}단원 ${unitName || ''}`.trim()));
+      }
+      const open = !lk.locked.has(app.id);
+      const row = make('div', 'lock-row' + (open ? '' : ' is-locked'));
+      const name = make('div', 'lock-name');
+      if (app.type) name.appendChild(make('span', 'lock-type', app.type));
+      name.appendChild(make('span', 'lock-title', app.title || app.id));
+      row.appendChild(name);
+      const sw = make('button', 'lock-toggle', open ? '열림' : '잠김');
+      sw.type = 'button';
+      sw.setAttribute('role', 'switch');
+      sw.setAttribute('aria-checked', String(open));
+      sw.setAttribute('aria-label', `${app.title || app.id} ${open ? '열림' : '잠김'}`);
+      sw.dataset.appId = app.id;
+      row.appendChild(sw);
+      body.appendChild(row);
+    });
+  }
+
+  function saveLocks() {
+    clearTimeout(lk.timer);
+    if (lk.saving) return lk.saving.then(() => (lk.dirty ? saveLocks() : undefined));
+    if (!lk.dirty) return Promise.resolve();
+    lk.dirty = false;
+    const g = lk.grade;
+    const c = lk.cls;
+    const ids = new Set(gradeApps(g).map((x) => x.app.id));
+    const list = Array.from(lk.locked).filter((id) => ids.has(id));
+    setLockStatus('저장하는 중…');
+    lk.saving = EMW.api('setLocks', { id: session.id, token: session.token, grade: g, cls: c, locked: list })
+      .then((res) => {
+        lk.saving = null;
+        const here = g === lk.grade && c === lk.cls;
+        if (res.ok) {
+          if (here && !lk.dirty) setLockStatus(`${lockSummary()} · 저장했어요`, 'ok');
+        } else if (res.error === 'AUTH' || res.error === 'FORBIDDEN') {
+          expire();
+        } else {
+          if (here) lk.dirty = true;
+          setLockStatus(`저장하지 못했어요. ${lockErrorText(res.error)}`, 'err');
+        }
+      });
+    return lk.saving;
+  }
+
+  function scheduleLockSave() {
+    lk.dirty = true;
+    setLockStatus('저장하는 중…');
+    clearTimeout(lk.timer);
+    lk.timer = setTimeout(saveLocks, 500);
+  }
+
+  async function loadLocks() {
+    const seq = ++lk.seq;
+    lk.loaded = false;
+    lk.locked = new Set();
+    renderLockPickers();
+    renderLockList();
+    setLockStatus(`${lk.grade}학년 ${lk.cls}반 설정을 불러오는 중…`);
+    const res = await EMW.api('getLocks', { id: session.id, token: session.token, grade: lk.grade, cls: lk.cls });
+    if (seq !== lk.seq || els.lockModal.hidden) return;
+    if (res.ok) {
+      lk.locked = new Set(Array.isArray(res.locked) ? res.locked.map(String) : []);
+      lk.loaded = true;
+      renderLockList();
+      setLockStatus(lockSummary());
+    } else if (res.error === 'AUTH' || res.error === 'FORBIDDEN') {
+      expire();
+    } else {
+      setLockStatus(lockErrorText(res.error), 'err');
+    }
+  }
+
+  /* 학년·반을 바꾸기 전에 저장 안 된 변경부터 저장해요 */
+  async function switchLockTarget(g, c) {
+    if (g === lk.grade && c === lk.cls) return;
+    await saveLocks();
+    if (lk.dirty) { toast('바꾼 설정을 저장하지 못해 반을 바꾸지 않았어요. 인터넷 연결을 확인해 주세요.'); return; }
+    lk.grade = g;
+    lk.cls = c;
+    try { localStorage.setItem(lockClassKey, String(c)); } catch (e) { /* 무시 */ }
+    loadLocks();
+  }
+
+  function openLocks() {
+    lk.grade = grade;
+    let last = 1;
+    try { last = Number(localStorage.getItem(lockClassKey)) || 1; } catch (e) { /* 무시 */ }
+    lk.cls = last >= 1 && last <= LOCK_CLASSES ? last : 1;
+    lk.dirty = false;
+    openModal(els.lockModal);
+    loadLocks();
+  }
+
+  async function closeLocks() {
+    if (lk.dirty || lk.saving) {
+      await saveLocks();
+      if (lk.dirty && !confirm('바꾼 설정을 아직 저장하지 못했어요. 그래도 닫을까요?')) return;
+    }
+    lk.seq++;
+    closeModal(els.lockModal);
+  }
+
+  els.lockBtn.addEventListener('click', openLocks);
+  els.lockClose.addEventListener('click', closeLocks);
+  els.lockGrade.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-grade]');
+    if (b) switchLockTarget(Number(b.dataset.grade), lk.cls);
+  });
+  els.lockClasses.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-cls]');
+    if (b) switchLockTarget(lk.grade, Number(b.dataset.cls));
+  });
+  els.lockBody.addEventListener('click', (e) => {
+    const sw = e.target.closest('button.lock-toggle');
+    if (!sw || !lk.loaded) return;
+    const id = sw.dataset.appId;
+    if (lk.locked.has(id)) lk.locked.delete(id);
+    else lk.locked.add(id);
+    renderLockList();
+    scheduleLockSave();
+  });
+  function setAllLocks(lockAll) {
+    if (!lk.loaded) return;
+    lk.locked = new Set(lockAll ? gradeApps(lk.grade).map((x) => x.app.id) : []);
+    renderLockList();
+    scheduleLockSave();
+  }
+  els.lockAllOpen.addEventListener('click', () => setAllLocks(false));
+  els.lockAllClose.addEventListener('click', () => setAllLocks(true));
+
   /* ---------- 학생: 이름 입력 ---------- */
   let afterName = null;
   function askName(then) {
@@ -944,12 +1210,14 @@
     else if (!els.adminModal.hidden) closeModal(els.adminModal);
     else if (!els.studentModal.hidden) closeModal(els.studentModal);
     else if (!els.boardModal.hidden) closeBoard();
+    else if (!els.lockModal.hidden) closeLocks();
     else if (openIndex >= 0) closePanel();
   });
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
       syncPending();
+      loadMyLocks();
       if (!els.boardModal.hidden && board.cls) loadBoard(false);
     }
   });
@@ -976,6 +1244,7 @@
   } else {
     refresh();
   }
+  loadMyLocks();
 })();
 </script>
 </body>

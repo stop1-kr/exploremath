@@ -927,6 +927,104 @@ button { cursor: pointer; }
   transform: translateX(-50%);
 }
 
+/* ---------- 학생: 잠긴 활동 ---------- */
+.activity.is-locked {
+  cursor: not-allowed;
+  border-style: dashed;
+  background: rgba(9, 22, 17, 0.22);
+}
+.activity.is-locked .activity-tags,
+.activity.is-locked .activity-title,
+.activity.is-locked .activity-desc { opacity: 0.45; }
+.activity.is-locked .activity-state { color: var(--chalk-yellow); font-weight: 500; }
+
+/* ---------- 선생님: 반 별 설정 ---------- */
+.btn-line:disabled { opacity: 0.4; cursor: default; }
+.lock-lead { margin-bottom: 14px; font-size: 15px; }
+.lock-pick { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.lock-grade { margin-right: 0; }
+.lock-classes {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 6px;
+  width: 100%;
+}
+.lock-class {
+  min-height: 38px;
+  padding: 0;
+  border: 1px solid var(--board-line-strong);
+  border-radius: 8px;
+  background: none;
+  color: var(--chalk-soft);
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.lock-class[aria-pressed="true"] { background: var(--chalk); border-color: var(--chalk); color: var(--board-deep); }
+.lock-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--board-line);
+}
+.lock-status { flex: 1 1 220px; margin: 0; font-size: 14px; color: var(--chalk-soft); }
+.lock-status.is-ok { color: var(--chalk-green); }
+.lock-status.is-err { color: var(--chalk-red); }
+.lock-actions { display: flex; gap: 8px; }
+.lock-body { margin-top: 6px; }
+.lock-unit { margin: 16px 0 2px; font-size: 13px; font-weight: 600; color: var(--chalk-faint); }
+.lock-unit:first-child { margin-top: 4px; }
+.lock-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--board-line);
+}
+.lock-name { display: flex; flex-direction: column; min-width: 0; }
+.lock-type { font-size: 12px; font-weight: 500; color: var(--chalk-yellow); }
+.lock-title { font-size: 16px; font-weight: 600; line-height: 1.4; word-break: keep-all; }
+.lock-row.is-locked .lock-title { color: var(--chalk-faint); }
+.lock-toggle {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 92px;
+  min-height: 38px;
+  padding: 0 14px 0 6px;
+  border: 1px solid rgba(126, 220, 143, 0.5);
+  border-radius: 999px;
+  background: rgba(126, 220, 143, 0.12);
+  color: var(--chalk-green);
+  font-size: 14px;
+  font-weight: 600;
+}
+.lock-toggle::before {
+  content: '';
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--chalk-green);
+}
+.lock-toggle[aria-checked="false"] {
+  flex-direction: row-reverse;
+  padding: 0 6px 0 14px;
+  border-color: rgba(244, 167, 148, 0.5);
+  background: rgba(244, 167, 148, 0.1);
+  color: var(--chalk-red);
+}
+.lock-toggle[aria-checked="false"]::before { background: var(--chalk-red); }
+@media (max-width: 640px) {
+  .lock-classes { grid-template-columns: repeat(5, 1fr); }
+}
+
 /* ---------- 마우스가 있는 기기에서만 ---------- */
 @media (hover: hover) {
   .btn-line:hover { background: rgba(242, 240, 230, 0.08); }

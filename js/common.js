@@ -14,6 +14,7 @@ const EMW = (() => {
     demoNotices: 'emw.demo.notices',
     demoRecords: 'emw.demo.records',
     demoScores: 'emw.demo.scores',
+    demoLocks: 'emw.demo.locks',
   };
 
   const RAW_URL = typeof API_URL === 'string' ? API_URL.trim() : '';
@@ -275,6 +276,25 @@ const EMW = (() => {
         notices = notices.filter((n) => n.id !== String(d.noticeId));
         write('local', KEY.demoNotices, notices);
         return { ok: true, notices };
+      }
+      case 'getLocks': {
+        // 선생님은 고른 반, 학생은 자기 반의 잠긴 활동 목록
+        const g = isTeacher ? Number(d.grade) : (sid && sid.grade);
+        const cls = isTeacher ? Number(d.cls) : (sid && sid.cls);
+        if (!isTeacher && !(users[d.id] && users[d.id].password)) return { ok: false, error: 'AUTH' };
+        if (!(g >= 1 && g <= 3 && cls >= 1 && cls <= MAX_CLASS)) return { ok: false, error: 'BAD_CLASS' };
+        const locks = read('local', KEY.demoLocks, {});
+        return { ok: true, locked: locks[g + '-' + cls] || [] };
+      }
+      case 'setLocks': {
+        if (!isTeacher) return { ok: false, error: 'FORBIDDEN' };
+        const g = Number(d.grade);
+        const cls = Number(d.cls);
+        if (!(g >= 1 && g <= 3 && cls >= 1 && cls <= MAX_CLASS)) return { ok: false, error: 'BAD_CLASS' };
+        const locks = read('local', KEY.demoLocks, {});
+        locks[g + '-' + cls] = (Array.isArray(d.locked) ? d.locked : []).map(String);
+        write('local', KEY.demoLocks, locks);
+        return { ok: true, locked: locks[g + '-' + cls] };
       }
       default:
         return { ok: false, error: 'BAD_REQUEST' };
