@@ -251,7 +251,10 @@
   #alk #modalSub { margin-top:8px; color:#555; font-size:14px; }
 
   /* 안내 화면 */
-  #alk #help .card { max-width:440px; text-align:left; }
+  #alk #help .card { max-width:560px; text-align:left; }
+  #alk .help-media { display:block; width:100%; margin-top:8px; border-radius:10px; background:#1f2a24; }
+  #alk video.help-media { max-height:58vh; object-fit:contain; }
+  #alk .help-cap { margin-top:4px; color:#777; font-size:13px; }
   #alk #help h3 { font-size:16px; margin:14px 0 6px; }
   #alk .hl-list { list-style:none; display:grid; gap:6px; }
   #alk .hl-list li { display:flex; gap:10px; align-items:flex-start; background:#f4f1ea; border-radius:8px; padding:8px 10px; font-size:14px; line-height:1.45; }
@@ -444,6 +447,10 @@
     <p style="font-size:14px;color:#555">판 위의 아이템 방울에 <b>아무 돌이나</b> 닿으면 그 돌 주인이 아이템을 가져요. (최대 3개)<br>내 차례에 아이템을 누르고 돌을 쏘면 그 돌에 효과가 생겨요.</p>
     <h3>아이템</h3>
     <ul class="hl-list" id="helpItems"></ul>
+    <h3>🎬 아이템 효과 영상</h3>
+    <video class="help-media" id="helpVideo" src="media/1-2-1-items.mp4" poster="media/1-2-1-items.jpg"
+           controls playsinline preload="none"></video>
+    <p class="help-cap">폭탄돌, 무거운 돌, 방패, 한 번 더 등 아이템을 쓰는 모습을 보여 줘요.</p>
     <h3>장애물 (판마다 바뀌어요)</h3>
     <ul class="hl-list">
       <li><span class="ic">🪨</span><span><b>바위</b> — 부딪히면 튕겨 나와요.</span></li>
@@ -451,6 +458,11 @@
       <li><span class="ic">🧊</span><span><b>얼음</b> — 미끄러워서 돌이 멀리 가요.</span></li>
       <li><span class="ic">🏖️</span><span><b>모래</b> — 돌이 금방 멈춰요.</span></li>
     </ul>
+    <h3>🗺️ 맵 5가지 한눈에 보기</h3>
+    <a href="media/1-2-1-maps.png" target="_blank" rel="noopener">
+      <img class="help-media" src="media/1-2-1-maps.png" alt="맵 5가지: 바위 광장, 범퍼 놀이터, 얼음 호수, 모래 늪, 섞어 섞어" loading="lazy">
+    </a>
+    <p class="help-cap">그림을 누르면 크게 볼 수 있어요.</p>
     <h3>보너스</h3>
     <ul class="hl-list">
       <li><span class="ic">🔥</span><span>한 번에 상대 돌을 2개 이상 떨어뜨리면 <b>콤보</b>!</span></li>
@@ -1720,14 +1732,14 @@ const SAND_MUL = 3.2;          // 모래 위 마찰 배율
 const ROCK_E = 0.75;           // 바위 탄성
 const BUMP_BOOST = 380;        // 범퍼가 더해 주는 속도
 const POWER_MUL = 1.6;         // 파워샷 최대 속도 배율
-const HEAVY_MASS = 3;          // 무거운 돌 무게 배율
+const HEAVY_MASS = 4;          // 무거운 돌 무게 배율
 const BOMB_R = 200;            // 폭탄 범위
 const BOMB_P = 1200;           // 폭탄 세기
 const SPEED_CAP = MAX_SPEED * 1.8;
 
 const ITEMS = {
   bomb:   { icon: '💥', name: '폭탄돌',   desc: '쏜 돌이 처음 다른 돌과 부딪히는 순간 펑! 주변 돌을 모두 날려 버려요.' },
-  heavy:  { icon: '🏋️', name: '무거운 돌', desc: '쏜 돌이 3배 무거워져요. 상대 돌을 세게 밀고, 자기는 잘 밀리지 않아요.' },
+  heavy:  { icon: '🏋️', name: '무거운 돌', desc: '쏜 돌이 4배 무거워져요. 상대 돌을 세게 밀고, 자기는 잘 밀리지 않아요.' },
   power:  { icon: '⚡', name: '파워샷',   desc: '이번에 쏘는 힘이 1.6배까지 세져요.' },
   shield: { icon: '🛡️', name: '방패',     desc: '쏜 돌에 방패가 생겨요. 판 밖으로 떨어질 때 한 번 막아 줘요.' },
   again:  { icon: '🔁', name: '한 번 더', desc: '이번에 쏜 뒤 차례가 넘어가지 않고 한 번 더 쏠 수 있어요.' }
@@ -3324,7 +3336,10 @@ $('helpItems').innerHTML = ITEM_KEYS.map((k) =>
 const openHelp = () => $('help').classList.remove('hidden');
 $('btnHelp').addEventListener('click', openHelp);
 $('btnHelp2').addEventListener('click', openHelp);
-$('btnHelpClose').addEventListener('click', () => $('help').classList.add('hidden'));
+$('btnHelpClose').addEventListener('click', () => {
+  $('help').classList.add('hidden');
+  $('helpVideo').pause();
+});
 $('btnBoard').addEventListener('click', openBoard);
 $('btnBoard2').addEventListener('click', openBoard);
 $('sbClose').addEventListener('click', closeBoard);
