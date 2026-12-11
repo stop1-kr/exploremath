@@ -28,7 +28,11 @@ const WORLD_DATA = {
         desc: '소수와 합성수를 구별해 선생님께 간식을 타보자!',
         url: 'apps/1-1-1.html', collect: true, best: '점수' },
     ] },
-    { name: '정수와 유리수', apps: [] },
+    { name: '정수와 유리수', apps: [
+      { id: '1-2-1', title: '👑 킹 오브 알까기', type: '원리·게임',
+        desc: '바둑알 모형을 배우고 알까기 왕을 찾자!',
+        url: 'apps/1-2-1.html', collect: true, best: '승' },
+    ] },
     { name: '문자와 식', apps: [] },
     { name: '좌표평면과 그래프', apps: [] },
     { name: '평면도형과 입체도형', apps: [] },

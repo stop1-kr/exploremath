@@ -277,6 +277,41 @@ const EMW = (() => {
         write('local', KEY.demoNotices, notices);
         return { ok: true, notices };
       }
+      case 'addWin': {
+        const u = users[d.id];
+        if (!u || !u.password) return { ok: false, error: 'AUTH' };
+        const opp = parseStudentId(d.opponent);
+        if (!opp || String(d.opponent) === String(d.id)) return { ok: false, error: 'BAD_OPPONENT' };
+        const scores = read('local', KEY.demoScores, {});
+        const key = d.appId + '|' + d.id;
+        const sc = scores[key] || { cur: null, all: null };
+        sc.cur = (sc.cur || 0) + 1;
+        sc.time = stamp();
+        if (sc.all == null || sc.cur > sc.all) sc.all = sc.cur;
+        scores[key] = sc;
+        write('local', KEY.demoScores, scores);
+        return { ok: true, wins: sc.cur };
+      }
+      case 'getClassBoard': {
+        let prefix;
+        if (isTeacher) {
+          const cls = Number(d.cls);
+          if (!(cls >= 1 && cls <= MAX_CLASS)) return { ok: false, error: 'BAD_CLASS' };
+          prefix = String(d.grade) + String(cls).padStart(2, '0');
+        } else {
+          if (!(users[d.id] && users[d.id].password)) return { ok: false, error: 'AUTH' };
+          prefix = String(d.id).slice(0, 3);
+        }
+        const scores = read('local', KEY.demoScores, {});
+        const rows = Object.keys(scores).filter((k) => {
+          const [appId, sidKey] = k.split('|');
+          return appId === d.appId && sidKey.indexOf(prefix) === 0 && scores[k].cur != null;
+        }).map((k) => {
+          const sidKey = k.split('|')[1];
+          return { id: sidKey, name: (users[sidKey] && users[sidKey].name) || '', value: scores[k].cur, time: scores[k].time };
+        }).sort((a, b) => b.value - a.value);
+        return { ok: true, rows, updatedAt: new Date().toTimeString().slice(0, 8) };
+      }
       case 'getLocks': {
         // 선생님은 고른 반, 학생은 자기 반의 잠긴 활동 목록
         const g = isTeacher ? Number(d.grade) : (sid && sid.grade);
