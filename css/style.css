@@ -841,6 +841,41 @@ button { cursor: pointer; }
 .board-empty { margin: 0; padding: 48px 12px; text-align: center; font-size: 18px; color: var(--chalk-soft); word-break: keep-all; }
 .board-empty.is-err { color: var(--chalk-red); }
 
+/* 대전 게임: 위쪽 '상대를 기다리는 학생', 아래쪽 '승리 수' */
+.board-sec + .board-sec { margin-top: 8px; border-top: 2px solid rgba(242, 240, 230, 0.35); }
+.board-sec-title { margin: 16px 0 10px; font-size: 19px; font-weight: 600; color: var(--chalk-yellow); }
+.board-sec .board-empty { padding: 14px 12px 22px; font-size: 17px; }
+.room-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0 0 14px;
+  list-style: none;
+}
+.room-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px dashed var(--board-line-strong);
+  border-radius: 12px;
+  background: rgba(9, 22, 17, 0.18);
+}
+.room-code {
+  flex: none;
+  font-family: var(--font-display);
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: var(--chalk-yellow);
+  font-variant-numeric: tabular-nums;
+}
+.room-who { display: flex; flex-direction: column; min-width: 0; }
+.room-who b { overflow: hidden; font-size: 20px; text-overflow: ellipsis; white-space: nowrap; }
+.room-who span { font-size: 14px; color: var(--chalk-faint); }
+
 .board-table { width: 100%; border-collapse: collapse; }
 .board-table th {
   position: sticky;
