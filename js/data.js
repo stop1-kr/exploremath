@@ -12,6 +12,7 @@
        url: 'apps/1-1-1.html',       // 이 저장소 안의 활동 파일 위치
        collect: true,                // 학생 기록을 모으면 true, 아니면 false
        best: '점수',                 // (게임) 최고 기록만 보려면 그 항목 이름. 없으면 빼요
+       rooms: 'https://…',           // (대전 게임) 점수판에 대기 중인 방을 보여 줄 Firebase 주소. 없으면 빼요
      },
 
    ■ 반 별로 활동을 열고 잠그려면
@@ -31,7 +32,9 @@ const WORLD_DATA = {
     { name: '정수와 유리수', apps: [
       { id: '1-2-1', title: '👑 킹 오브 알까기', type: '원리·게임',
         desc: '바둑알 모형을 배우고 알까기 왕을 찾자!',
-        url: 'apps/1-2-1.html', collect: true, best: '승' },
+        url: 'apps/1-2-1.html', collect: true, best: '승',
+        // 점수판 위쪽에 '상대를 기다리는 학생'을 보여 줄 알까기 Firebase 주소
+        rooms: 'https://alkkagi-91b32-default-rtdb.asia-southeast1.firebasedatabase.app' },
     ] },
     { name: '문자와 식', apps: [] },
     { name: '좌표평면과 그래프', apps: [] },
