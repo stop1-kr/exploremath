@@ -270,28 +270,6 @@
   #alk #modalWin { margin-top:10px; font-weight:700; color:#23804a; }
   #alk #modalWin:empty { display:none; }
 
-  /* 점수판 */
-  #alk #scoreScreen .card { max-width:480px; text-align:left; }
-  #alk .sb-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:4px; }
-  #alk .sb-head h2 { margin:0; }
-  #alk .sb-sec { margin-top:14px; }
-  #alk .sb-sec h3 { display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:16px; margin-bottom:8px; }
-  #alk .sb-sec h3 select { font:inherit; font-size:14px; padding:4px 6px; border:1px solid #ccc; border-radius:8px; background:#fff; color:var(--ink); }
-  #alk .sb-list { list-style:none; display:grid; gap:6px; }
-  #alk .sb-room { display:flex; align-items:center; gap:12px; background:#f4f1ea; border-radius:10px; padding:8px 8px 8px 12px; }
-  #alk .sb-code { font-size:26px; font-weight:800; letter-spacing:3px; color:var(--accent); font-variant-numeric:tabular-nums; }
-  #alk .sb-who { flex:1; min-width:0; font-size:14px; line-height:1.35; }
-  #alk .sb-who b { display:block; font-size:15px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  #alk .sb-who span { color:#777; }
-  #alk .sb-room button { padding:8px 14px; font-size:15px; }
-  #alk .sb-win { display:flex; align-items:center; gap:10px; padding:7px 12px; border-radius:10px; background:#f4f1ea; font-size:15px; }
-  #alk .sb-win.me { background:#fdf0c8; box-shadow:inset 0 0 0 2px var(--hl); }
-  #alk .sb-rank { width:28px; text-align:center; font-weight:800; color:#6b5a3c; flex:none; }
-  #alk .sb-name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  #alk .sb-name span { color:#888; font-size:13px; margin-left:4px; }
-  #alk .sb-val { font-weight:800; font-variant-numeric:tabular-nums; }
-  #alk .sb-empty { color:#777; font-size:14px; line-height:1.5; padding:6px 2px; }
-  #alk .sb-time { margin-top:6px; color:#999; font-size:12px; text-align:right; }
 </style>
 </head>
 <body>
@@ -418,10 +396,7 @@
     </div>
     <p id="menuMsg" class="msg"></p>
     <p class="hint">방을 만든 사람이 흑, 참가한 사람이 백입니다.<br>내 돌을 뒤로 당겼다 놓으면 반대쪽으로 날아갑니다.</p>
-    <div class="col">
-      <button id="btnBoard">🏆 점수판</button>
-      <button id="btnHelp">아이템 · 장애물 설명 보기</button>
-    </div>
+    <div class="col"><button id="btnHelp">아이템 · 장애물 설명 보기</button></div>
     <button type="button" class="back" id="alkBack">← 바둑돌 학습으로 돌아가기</button>
   </div>
 </div>
@@ -434,7 +409,6 @@
     <p>상대에게 이 코드를 알려 주세요.<br>상대가 들어오면 바로 시작합니다.</p>
     <div class="col">
       <button id="btnCopy" class="primary">코드 복사</button>
-      <button id="btnBoard2">🏆 점수판</button>
       <button id="btnCancelWait">나가기</button>
     </div>
   </div>
@@ -468,25 +442,6 @@
       <li><span class="ic">🔥</span><span>한 번에 상대 돌을 2개 이상 떨어뜨리면 <b>콤보</b>!</span></li>
     </ul>
     <div class="col"><button id="btnHelpClose" class="primary">닫기</button></div>
-  </div>
-</div>
-
-<!-- 점수판: 위쪽은 기다리는 방, 아래쪽은 우리 반 승리 순위 -->
-<div id="scoreScreen" class="screen dim hidden">
-  <div class="card">
-    <div class="sb-head">
-      <h2>🏆 점수판</h2>
-      <button id="sbClose" class="small">닫기</button>
-    </div>
-    <section class="sb-sec">
-      <h3>⏳ 상대를 기다리는 방</h3>
-      <ul class="sb-list" id="sbRooms"></ul>
-    </section>
-    <section class="sb-sec">
-      <h3 id="sbWinsTitle">👑 우리 반 승리 순위</h3>
-      <ol class="sb-list" id="sbWins"></ol>
-      <p class="sb-time" id="sbTime"></p>
-    </section>
   </div>
 </div>
 
@@ -1689,7 +1644,7 @@ setInterval(renderNav, 30000);
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js";
 import {
   getDatabase, ref, get, set, update, remove, onValue, onDisconnect,
-  serverTimestamp, increment, query, orderByChild, endAt, equalTo
+  serverTimestamp, increment, query, orderByChild, endAt
 } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-database.js";
 
 const firebaseConfig = {
@@ -2586,11 +2541,10 @@ async function leaveRoom() {
 }
 
 /* =========================================================
-   8-1. 수학 탐구 월드 연결: 학생 이름, 승리 기록, 점수판
+   8-1. 수학 탐구 월드 연결: 학생 이름, 승리 기록
    ========================================================= */
 const WIN_APP = '1-2-1';            // data.js에 적은 활동 id
-const WIN_GRADE = 1;                // 선생님이 점수판에서 볼 학년
-const WIN_CLASSES = 15;             // 선생님이 고를 수 있는 반 (1반 ~ 15반)
+// 대기 중인 학생과 승리 수는 수학 탐구 월드의 '점수판 열기'(선생님)에서 볼 수 있어요.
 
 function emwSession() {
   try { return typeof EMW !== 'undefined' ? EMW.getSession() : null; } catch (e) { return null; }
@@ -2648,126 +2602,6 @@ function maybeReportWin(v) {
       else winState.text = '기록하지 못했어요. ' + EMW.message(res.error);
       renderGameModal();
     });
-}
-
-/* ----- 점수판 ----- */
-let sbRoomTimer = 0;
-let sbWinTimer = 0;
-let sbWinsBusy = false;
-
-function esc(t) {
-  return String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-}
-function agoText(ms) {
-  const m = Math.floor(Math.max(0, serverNow() - ms) / 60000);
-  return m < 1 ? '방금 만듦' : m + '분째 기다리는 중';
-}
-
-function openBoard() {
-  $('scoreScreen').classList.remove('hidden');
-  sbRenderTeacherPicker();
-  sbRooms();
-  sbWins();
-  clearInterval(sbRoomTimer);
-  clearInterval(sbWinTimer);
-  sbRoomTimer = setInterval(sbRooms, 4000);
-  sbWinTimer = setInterval(sbWins, 10000);
-}
-function closeBoard() {
-  $('scoreScreen').classList.add('hidden');
-  clearInterval(sbRoomTimer);
-  clearInterval(sbWinTimer);
-}
-
-async function sbRooms() {
-  const box = $('sbRooms');
-  try {
-    const snap = await get(query(ref(db, 'rooms'), orderByChild('status'), equalTo('waiting')));
-    const list = [];
-    snap.forEach((c) => {
-      const v = c.val();
-      if (!v || v.status !== 'waiting' || isExpired(v)) return;
-      const p = v.players || {};
-      if (!p.black || p.white || p.black.online === false) return;
-      list.push({ code: c.key, name: p.black.name || '', sid: p.black.sid || '', mine: p.black.id === myId, at: v.createdAt || 0 });
-    });
-    list.sort((a, b) => a.at - b.at);
-    if (!list.length) {
-      box.innerHTML = '<li class="sb-empty">지금 기다리는 방이 없어요. 방을 만들어 친구를 기다려 보세요!</li>';
-      return;
-    }
-    const canJoin = currentScreen === 'menu' && !roomRef;
-    box.innerHTML = list.map((r) => {
-      const who = r.name || (r.sid ? r.sid : '이름 없음');
-      const sub = (r.sid && r.name ? r.sid + ' · ' : '') + agoText(r.at);
-      const btn = r.mine
-        ? '<button disabled>내 방</button>'
-        : '<button class="primary" data-code="' + esc(r.code) + '"' + (canJoin ? '' : ' disabled') + '>참가</button>';
-      return '<li class="sb-room"><span class="sb-code">' + esc(r.code) + '</span>' +
-        '<span class="sb-who"><b>' + esc(who) + '</b><span>' + esc(sub) + '</span></span>' + btn + '</li>';
-    }).join('');
-  } catch (e) {
-    box.innerHTML = '<li class="sb-empty">방 목록을 불러오지 못했어요. ' + esc(fbErr(e)) + '</li>';
-  }
-}
-
-function sbRenderTeacherPicker() {
-  const s = emwSession();
-  const title = $('sbWinsTitle');
-  if (s && s.role === 'teacher') {
-    let cls = 1;
-    try { cls = Number(localStorage.getItem('alk_board_cls')) || 1; } catch (e) {}
-    let opts = '';
-    for (let c = 1; c <= WIN_CLASSES; c++) opts += '<option value="' + c + '"' + (c === cls ? ' selected' : '') + '>' + c + '반</option>';
-    title.innerHTML = '👑 ' + WIN_GRADE + '학년 <select id="sbCls" aria-label="반 고르기">' + opts + '</select> 승리 순위';
-    $('sbCls').addEventListener('change', (e) => {
-      try { localStorage.setItem('alk_board_cls', e.target.value); } catch (err) {}
-      sbWins();
-    });
-  } else if (s) {
-    const p = EMW.parseStudentId(s.id);
-    title.textContent = '👑 ' + (p ? p.grade + '학년 ' + p.cls + '반 ' : '우리 반 ') + '승리 순위';
-  } else {
-    title.textContent = '👑 우리 반 승리 순위';
-  }
-}
-
-async function sbWins() {
-  const box = $('sbWins');
-  const s = emwSession();
-  if (!s) {
-    box.innerHTML = '<li class="sb-empty">수학 탐구 월드에 로그인하면 우리 반 승리 순위가 보여요.</li>';
-    $('sbTime').textContent = '';
-    return;
-  }
-  if (sbWinsBusy) return;
-  sbWinsBusy = true;
-  const isT = s.role === 'teacher';
-  const cls = isT && $('sbCls') ? Number($('sbCls').value) : 0;
-  const res = await EMW.api('getClassBoard', { id: s.id, token: s.token, appId: WIN_APP, grade: WIN_GRADE, cls: cls });
-  sbWinsBusy = false;
-  if ($('scoreScreen').classList.contains('hidden')) return;
-  if (!res.ok) {
-    const msg = res.error === 'BAD_REQUEST' ? '서버에 점수판 기능이 아직 없어요. (선생님께 알려 주세요)' : EMW.message(res.error);
-    box.innerHTML = '<li class="sb-empty">' + esc(msg) + '</li>';
-    return;
-  }
-  const rows = (res.rows || []).filter((r) => r.value > 0);
-  if (!rows.length) {
-    box.innerHTML = '<li class="sb-empty">아직 승리 기록이 없어요. 첫 승리의 주인공이 되어 보세요!</li>';
-  } else {
-    let rank = 0;
-    let prev = null;
-    box.innerHTML = rows.map((r, i) => {
-      if (r.value !== prev) { rank = i + 1; prev = r.value; }
-      const crown = rank === 1 ? '👑' : rank;
-      const me = !isT && String(r.id) === String(s.id);
-      return '<li class="sb-win' + (me ? ' me' : '') + '"><span class="sb-rank">' + crown + '</span>' +
-        '<span class="sb-name">' + esc(r.name || r.id) + (r.name ? '<span>' + esc(r.id) + '</span>' : '') + '</span>' +
-        '<span class="sb-val">' + r.value + '승</span></li>';
-    }).join('');
-  }
-  $('sbTime').textContent = res.updatedAt ? res.updatedAt + ' 기준' : '';
 }
 
 /* =========================================================
@@ -3340,17 +3174,7 @@ $('btnHelpClose').addEventListener('click', () => {
   $('help').classList.add('hidden');
   $('helpVideo').pause();
 });
-$('btnBoard').addEventListener('click', openBoard);
-$('btnBoard2').addEventListener('click', openBoard);
-$('sbClose').addEventListener('click', closeBoard);
-$('sbRooms').addEventListener('click', (e) => {
-  const b = e.target.closest('button[data-code]');
-  if (!b || b.disabled) return;
-  closeBoard();
-  $('codeInput').value = b.dataset.code;
-  joinRoom();
-});
-$('alkBack').addEventListener('click', () => { closeBoard(); window.go('learn'); });
+$('alkBack').addEventListener('click', () => window.go('learn'));
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && moving) finishSim();
