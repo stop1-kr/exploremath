@@ -2,104 +2,156 @@
 <html lang="ko">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>✨이차함수 지렁이 대모험✨</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
     <style>
+        /* 크기는 화면에 맞춰 스크립트(layout)가 정해요
+           --g: 게임판, --gr: 그래프, --b: 방향 버튼 한 칸 */
+        :root { --g: 450px; --gr: 300px; --b: 75px; --gap: 12px; }
+        * { box-sizing: border-box; }
+        html, body { height: 100%; }
         body {
-            margin: 0; padding: 0;
+            margin: 0;
             background-color: #f8f9fa;
-            font-family: 'Pretendard', sans-serif;
-            display: flex;
-            justify-content: center;
-            align-items: flex-start;
-            touch-action: none;
+            font-family: 'Pretendard Variable', Pretendard, 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
             user-select: none;
             -webkit-user-select: none;
-            min-height: 100vh;
-            padding-top: 10px;
+            -webkit-tap-highlight-color: transparent;
+            overflow: auto;
         }
-        /* 컨테이너 여백 축소 */
-        .container {
+        .app {
             position: relative;
             display: flex;
-            flex-direction: row;
-            gap: 20px;
-            background: white;
-            padding: 15px 20px;
-            border-radius: 20px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            align-items: center;
+            justify-content: center;
+            gap: var(--gap);
+            min-height: 100%;
+            padding: var(--gap);
         }
-        .game-panel { position: relative; display: flex; flex-direction: column; gap: 10px; }
-        
-        /* 캔버스 크기 축소 (450x450) */
-        #gameCanvas { background-color: #1a1a2e; border-radius: 15px; border: 4px solid #4a4e69; }
-        
-        /* 상태창 높이/패딩 축소 */
+        .app.landscape { flex-direction: row; align-items: center; }
+        .app.portrait { flex-direction: column; justify-content: flex-start; }
+
+        .watermark { position: absolute; bottom: 5px; left: 15px; font-size: 13px; color: #adb5bd; opacity: 0.5; font-weight: bold; pointer-events: none; }
+
+        /* ---------- 왼쪽(위쪽): 목표 + 게임판 ---------- */
+        .game-col { display: flex; flex-direction: column; gap: 8px; width: var(--g); }
+        .status-bar { display: flex; gap: 8px; height: 46px; }
         .status-box {
-            background: #ffe3e3; padding: 10px; border-radius: 10px;
-            text-align: center; font-size: 1.3rem; font-weight: bold; color: #d90429;
-            box-shadow: 0 4px 6px rgba(0,0,0,0.1); transition: all 0.3s;
+            flex: 1 1 auto;
+            display: flex; align-items: center; justify-content: center; gap: 6px;
+            min-width: 0;
+            padding: 0 10px;
+            border-radius: 10px;
+            background: #ffe3e3;
+            box-shadow: 0 3px 6px rgba(0,0,0,0.08);
+            color: #d90429;
+            font-size: 18px; font-weight: 800;
+            white-space: nowrap;
+            transition: background 0.3s, color 0.3s;
         }
+        .status-box .t { font-size: 15px; font-weight: 700; opacity: 0.85; }
+        #targetVar { font-size: 21px; }
         .status-box.event { background: #7209b7; color: #ffd60a; animation: pulse-fast 0.8s infinite; }
-        
-        .right-panel { display: flex; flex-direction: column; gap: 10px; width: 330px; }
-        
-        .graph-panel {
-            background: white; border: 3px solid #dee2e6; border-radius: 15px;
-            padding: 10px; text-align: center;
+        .len-box {
+            flex: none;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            min-width: 92px;
+            padding: 0 10px;
+            border-radius: 10px;
+            background: #e7f1f8;
+            color: #1d3557;
+            line-height: 1.15;
         }
-        /* 그래프 캔버스 크기 축소 (300x300) */
-        #graphCanvas { background-color: #ffffff; border-radius: 10px; }
-        
-        /* 방향키 크기 및 간격 축소 */
+        .len-box b { font-size: 19px; font-variant-numeric: tabular-nums; }
+        .len-box small { font-size: 12px; color: #457b9d; font-weight: 600; }
+
+        .game-wrap { position: relative; width: var(--g); height: var(--g); }
+        #gameCanvas {
+            display: block;
+            width: var(--g); height: var(--g);
+            background-color: #1a1a2e;
+            border-radius: 14px;
+            border: 4px solid #4a4e69;
+            touch-action: none;
+        }
+
+        /* 시작·게임 오버 / 긴급 미션 안내: 게임판 위에 겹쳐요 */
+        .overlay, .warning-overlay {
+            position: absolute; inset: 0;
+            display: none; flex-direction: column; justify-content: center; align-items: center;
+            padding: calc(var(--g) * 0.05);
+            border-radius: 14px;
+            text-align: center;
+            touch-action: none;
+        }
+        .overlay { background: rgba(10, 12, 28, 0.88); color: white; z-index: 20; gap: calc(var(--g) * 0.03); }
+        .overlay h1 { margin: 0; font-size: calc(var(--g) * 0.085); }
+        .over-desc { margin: 0; font-size: calc(var(--g) * 0.04); line-height: 1.5; }
+        .over-desc b { color: #ffd60a; }
+        .rules {
+            margin: 0; padding: calc(var(--g) * 0.03) calc(var(--g) * 0.045);
+            list-style: none; text-align: left;
+            border-radius: 12px;
+            background: rgba(255,255,255,0.08);
+            font-size: calc(var(--g) * 0.034); line-height: 1.55;
+        }
+        .rules b { color: #ffd60a; }
+        .keys { margin: 0; font-size: calc(var(--g) * 0.03); color: #adb5bd; }
+        .newbest { color: #ffd60a; font-weight: 800; }
+        .start-btn {
+            padding: calc(var(--g) * 0.025) calc(var(--g) * 0.08);
+            border: none; border-radius: 999px;
+            background: #e63946; color: white;
+            font-family: inherit; font-size: calc(var(--g) * 0.05); font-weight: 800;
+            cursor: pointer;
+        }
+        .warning-overlay {
+            background: rgba(220, 53, 69, 0.88); color: #fff; z-index: 15;
+            animation: flash 0.5s infinite alternate;
+        }
+        .warning-overlay h1 { margin: 0; font-size: calc(var(--g) * 0.07); }
+        .warning-overlay p { margin: calc(var(--g) * 0.025) 0 0; font-size: calc(var(--g) * 0.042); line-height: 1.5; }
+
+        /* ---------- 오른쪽(아래쪽): 그래프 + 방향키 ---------- */
+        .side-col { display: flex; flex-direction: column; align-items: center; gap: var(--gap); }
+        .app.portrait .side-col { flex-direction: row; align-items: center; justify-content: center; width: var(--g); }
+        .graph-panel {
+            padding: 6px 8px 8px;
+            border: 3px solid #dee2e6; border-radius: 14px;
+            background: white;
+            text-align: center;
+        }
+        #graphTitle { margin: 0 0 4px; color: #343a40; font-size: 18px; font-weight: 800; }
+        #graphCanvas { display: block; width: var(--gr); height: var(--gr); border-radius: 8px; }
+
         .dpad-container {
-            display: grid; grid-template-columns: 75px 75px 75px; grid-template-rows: 75px 75px 75px;
-            gap: 6px; justify-content: center; margin-top: 5px;
+            display: grid;
+            grid-template-columns: repeat(3, var(--b));
+            grid-template-rows: repeat(3, var(--b));
+            gap: calc(var(--b) * 0.08);
+            touch-action: none;
         }
         .btn {
-            background: #457b9d; border: none; border-radius: 15px; color: white;
-            font-size: 2rem; width: 100%; height: 100%;
-            box-shadow: 0 5px 0 #1d3557; cursor: pointer;
-            display: flex; justify-content: center; align-items: center; touch-action: manipulation;
+            display: flex; justify-content: center; align-items: center;
+            width: 100%; height: 100%;
+            border: none; border-radius: calc(var(--b) * 0.2);
+            background: #457b9d; color: white;
+            box-shadow: 0 calc(var(--b) * 0.07) 0 #1d3557;
+            font-size: calc(var(--b) * 0.42);
+            cursor: pointer;
+            touch-action: none;
         }
-        .btn:active { transform: translateY(5px); box-shadow: 0 0 0 transparent; background: #1d3557; }
+        .btn:active { transform: translateY(calc(var(--b) * 0.07)); box-shadow: 0 0 0 transparent; background: #1d3557; }
         .btn.up { grid-column: 2; grid-row: 1; }
         .btn.left { grid-column: 1; grid-row: 2; }
         .btn.right { grid-column: 3; grid-row: 2; }
         .btn.down { grid-column: 2; grid-row: 3; }
-        .btn.boost { grid-column: 2; grid-row: 2; background: #fca311; box-shadow: 0 5px 0 #d08c00; font-size: 1.6rem; }
-        .btn.boost.active { background: #d90429; box-shadow: 0 5px 0 transparent; transform: translateY(5px); }
-        
-        /* 오버레이 캔버스 크기에 맞춤 (450x450) */
-        .overlay, .warning-overlay {
-            position: absolute; top: 0; left: 0; width: 450px; height: 450px;
-            border-radius: 15px; display: flex; flex-direction: column; justify-content: center; align-items: center;
-        }
-        .overlay { background: rgba(0,0,0,0.8); color: white; z-index: 20; display: none; }
-        .overlay h1 { font-size: 2.5rem; margin-bottom: 10px; }
-        .start-btn {
-            padding: 12px 35px; font-size: 1.5rem; font-weight: bold; border: none;
-            border-radius: 40px; background: #e63946; color: white; cursor: pointer;
-        }
+        .btn.boost { grid-column: 2; grid-row: 2; background: #fca311; box-shadow: 0 calc(var(--b) * 0.07) 0 #d08c00; }
+        .btn.boost.active { background: #d90429; box-shadow: 0 0 0 transparent; transform: translateY(calc(var(--b) * 0.07)); }
 
-        .warning-overlay {
-            background: rgba(220, 53, 69, 0.85); color: #fff; z-index: 15; display: none;
-            animation: flash 0.5s infinite alternate; text-align: center; padding: 20px; box-sizing: border-box;
-        }
-        .warning-overlay h1 { font-size: 2.2rem; margin: 0; text-transform: uppercase; }
-        
-        .watermark { position: absolute; bottom: 5px; left: 15px; font-size: 13px; color: #adb5bd; opacity: 0.5; font-weight: bold; pointer-events: none; }
-        
         @keyframes pulse-fast { 0% { transform: scale(1); } 50% { transform: scale(1.03); } 100% { transform: scale(1); } }
-        @keyframes flash { from { opacity: 0.8; } to { opacity: 1; } }
-
-        /* 모바일 등 작은 화면을 위한 미디어 쿼리 추가 */
-        @media (max-width: 850px) {
-            .container {
-                flex-direction: column;
-                align-items: center;
-            }
-        }
+        @keyframes flash { from { opacity: 0.85; } to { opacity: 1; } }
     </style>
     <!-- ▼ 수학 탐구 월드 연결 (최고 기록을 선생님께 보내요) -->
     <script src="../js/config.js"></script>
@@ -109,45 +161,58 @@
     <!-- ▲ -->
 </head>
 <body>
-<div class="container">
+<div class="app" id="app">
     <div class="watermark">stop1</div>
-    <div class="game-panel">
-        <canvas id="gameCanvas" width="450" height="450"></canvas>
-        
-        <!-- 시작/종료 오버레이 -->
-        <div id="overlay" class="overlay">
-            <h1 id="overTitle">🐍 지렁이 대모험</h1>
-            <p id="overDesc" style="text-align:center; font-size:1.2rem;">그래프를 보고 계수를 맞춰보세요!<br>돌발 이벤트는 고득점의 기회! 🚨</p>
-            <button id="startBtn" class="start-btn">게임 시작 🚀</button>
-        </div>
-        
-        <!-- 이벤트 경고 오버레이 -->
-        <div id="warningOverlay" class="warning-overlay">
-            <h1>🚨 긴급 미션 발동! 🚨</h1>
-            <p style="font-size:1.3rem; margin-top:10px;"><b>잠시 일시정지!</b><br>오른쪽 그래프를 분석하여<br>y = ax² + bx + c 형태를 찾으세요!</p>
+
+    <div class="game-col">
+        <div class="status-bar">
+            <div class="status-box" id="targetBox">
+                <span class="t">🔥 목표</span> <span id="targetVar">a (부호)</span>
+            </div>
+            <div class="len-box">
+                <b>🐛 <span id="score">3</span></b>
+                <small id="bestBox">최고 -</small>
+            </div>
         </div>
 
-        <div class="status-box" id="targetBox">
-            🔥 현재 목표: <span id="targetVar" style="font-size:1.5rem;">a (부호)</span>
+        <div class="game-wrap">
+            <canvas id="gameCanvas"></canvas>
+
+            <!-- 시작/종료 안내 -->
+            <div id="overlay" class="overlay">
+                <h1 id="overTitle">🐍 지렁이 대모험</h1>
+                <div id="overDesc" class="over-desc">
+                    <ul class="rules">
+                        <li>그래프를 보고 <b>목표</b>에 맞는 수를 먹어요.</li>
+                        <li><b>오답</b>을 먹거나 벽·꼬리에 부딪히면 끝!</li>
+                        <li>🚀 버튼을 <b>꾹 누르는 동안</b> 빨라져요.</li>
+                        <li>🚨 긴급 미션을 맞히면 <b>+3칸</b>!</li>
+                    </ul>
+                </div>
+                <button id="startBtn" class="start-btn">게임 시작 🚀</button>
+                <p class="keys">키보드: 방향키(또는 W·A·S·D) 이동 · 스페이스바 꾹 = 🚀</p>
+            </div>
+
+            <!-- 이벤트 경고 -->
+            <div id="warningOverlay" class="warning-overlay">
+                <h1>🚨 긴급 미션 발동! 🚨</h1>
+                <p><b>잠시 일시정지!</b><br>그래프를 분석하여<br>y = ax² + bx + c 형태를 찾으세요!</p>
+            </div>
         </div>
     </div>
 
-    <div class="right-panel">
+    <div class="side-col">
         <div class="graph-panel">
-            <h3 id="graphTitle" style="margin: 5px 0; color:#343a40;">y = a(x-p)² + q</h3>
-            <canvas id="graphCanvas" width="300" height="300"></canvas>
+            <h3 id="graphTitle">y = a(x-p)² + q</h3>
+            <canvas id="graphCanvas"></canvas>
         </div>
-        
+
         <div class="dpad-container">
-            <button class="btn up" id="btnUp">🔼</button>
-            <button class="btn left" id="btnLeft">◀️</button>
-            <button class="btn boost" id="btnBoost">🚀</button>
-            <button class="btn right" id="btnRight">▶️</button>
-            <button class="btn down" id="btnDown">🔽</button>
-        </div>
-        
-        <div style="text-align:center; font-weight:bold; color:#457b9d; font-size:1.3rem; margin-top:5px;">
-            지렁이 길이: <span id="score">3</span> 🐛
+            <button class="btn up" id="btnUp" aria-label="위">🔼</button>
+            <button class="btn left" id="btnLeft" aria-label="왼쪽">◀️</button>
+            <button class="btn boost" id="btnBoost" aria-label="빠르게 (꾹 누르기)">🚀</button>
+            <button class="btn right" id="btnRight" aria-label="오른쪽">▶️</button>
+            <button class="btn down" id="btnDown" aria-label="아래">🔽</button>
         </div>
     </div>
 </div>
@@ -155,40 +220,115 @@
 <script>
     const canvas = document.getElementById("gameCanvas"); const ctx = canvas.getContext("2d");
     const graphCanvas = document.getElementById("graphCanvas"); const graphCtx = graphCanvas.getContext("2d");
-    const gridSize = 25; // 칸 크기 25px
-    const tileCount = canvas.width / gridSize; // 450 / 25 = 18칸
-    
-    let snake = []; let dx = 0; let dy = 0; let nextDx = 0; let nextDy = 0;
+    const tileCount = 18;   // 게임판은 18 × 18칸
+    let cell = 25;          // 한 칸의 실제 픽셀 크기 (화면 크기·선명도에 맞춰 layout()이 정해요)
+    const FONT = "'Pretendard Variable', Pretendard, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif";
+
+    let snake = []; let dx = 0; let dy = 0;
+    let dirQueue = [];       // 한 칸 움직이는 사이에 누른 방향을 순서대로 2개까지 기억해요
     let score = 3; let gameLoop; let isGameOver = true;
-    
+
     // 속도 관련
-    const START_SPEED = 500; 
-    const MIN_SPEED = 150;   
-    const BOOST_SPEED = 100; 
+    const START_SPEED = 500;
+    const MIN_SPEED = 150;
+    const BOOST_SPEED = 100;
     let currentBaseSpeed = START_SPEED;
     let isBoosting = false;
+    let lastStep = 0;        // 지렁이가 마지막으로 한 칸 움직인 시각
+    let prevSnake = [];      // 한 칸 움직이기 직전의 위치 (부드럽게 미끄러지는 그림용)
+    let movedAt = 0;         // 실제로 한 칸 움직인 시각
+    let slideMs = 120;       // 한 칸 미끄러지는 데 걸리는 시간
 
     // 문제 관련 변수
     let currentA, currentP, currentQ; // 표준형
     let genA, genB, genC; // 일반형
-    
+
     let isEventMode = false;
-    let stage = 0; 
-    let problemsSolved = 0; 
+    let stage = 0;
+    let problemsSolved = 0;
 
     const normalStages = ['a (부호)', 'p (꼭짓점 x)', 'q (꼭짓점 y)'];
     const eventStages = ['a (값!)', 'b (값!)', 'c (값!)'];
     let foods = [];
 
+    // 최고 기록: 로그인했으면 서버(점수판) 기록, 아니면 이 기기에 저장된 기록
+    const BEST_KEY = 'worm331_best';
+    let localBest = 0;
+    try { localBest = Number(localStorage.getItem(BEST_KEY)) || 0; } catch (e) {}
+    const loggedInStudent = () => {
+        try { const s = (typeof EMW !== 'undefined') ? EMW.getSession() : null; return !!(s && s.role === 'student'); } catch (e) { return false; }
+    };
+    function showBest(v) { document.getElementById("bestBox").textContent = v > 0 ? `최고 ${v}` : '최고 -'; }
+    if (!loggedInStudent()) showBest(localBest);
+
+    /* ================= 화면 크기 맞추기 ================= */
+    function layout() {
+        const W = window.innerWidth, H = window.innerHeight;
+        const gap = Math.round(Math.max(8, Math.min(14, Math.min(W, H) * 0.02)));
+        const statusH = 46 + 8;
+        const app = document.getElementById("app");
+        const landscape = W >= H * 1.05 && W >= 560;
+        const PANEL = 50;   // 그래프 칸의 제목·여백·테두리 높이
+        let g, gr, b;
+        if (landscape) {
+            // [게임판] [그래프 / 방향키]
+            const sideW = Math.max(200, Math.min(360, W * 0.34));
+            g = Math.min(W - sideW - gap * 3, H - statusH - gap * 2);
+            b = Math.max(36, Math.min(80, sideW / 4.2, (H - gap * 2) * 0.13));
+            const padH = b * 3 + b * 0.16 + b * 0.07;
+            gr = Math.max(110, Math.min(sideW - 22, H - gap * 3 - padH - PANEL));
+        } else {
+            // [목표 / 게임판] 아래에 [그래프 | 방향키]
+            const avail = W - gap * 2;
+            b = Math.max(40, Math.min(78, avail * 0.15));
+            const padW = b * 3 + b * 0.16;
+            gr = Math.min(300, avail - padW - gap - 22);
+            const bottomH = Math.max(gr + PANEL, padW + b * 0.07);
+            g = Math.min(avail, H - statusH - bottomH - gap * 3);
+            if (g < 260) {   // 화면이 낮으면 게임판을 우선하고 아래는 스크롤
+                g = Math.min(avail, Math.max(260, H - statusH - gap * 2));
+            }
+        }
+        g = Math.floor(Math.max(240, g));
+        gr = Math.floor(Math.max(110, gr));
+        app.classList.toggle("landscape", landscape);
+        app.classList.toggle("portrait", !landscape);
+        const root = document.documentElement.style;
+        root.setProperty("--g", g + "px");
+        root.setProperty("--gr", gr + "px");
+        root.setProperty("--b", Math.floor(b) + "px");
+        root.setProperty("--gap", gap + "px");
+
+        // 선명하게: 화면 픽셀 밀도만큼 캔버스 해상도를 높여요
+        const dpr = Math.min(3, window.devicePixelRatio || 1);
+        const inner = g - 8;   // 테두리 4px × 2
+        cell = Math.floor(inner * dpr / tileCount);
+        canvas.width = cell * tileCount;
+        canvas.height = cell * tileCount;
+        graphCanvas.width = Math.round(gr * dpr);
+        graphCanvas.height = Math.round(gr * dpr);
+        drawGame();
+        drawMathGraph();
+    }
+    window.addEventListener("resize", layout);
+    window.addEventListener("orientationchange", () => setTimeout(layout, 200));
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { drawGame(); drawMathGraph(); });
+
+    /* ================= 게임 진행 ================= */
     function calculateSpeed() {
-        let speedDec = (score - 3) * 15; 
+        let speedDec = (score - 3) * 15;
         currentBaseSpeed = Math.max(MIN_SPEED, START_SPEED - speedDec);
     }
 
+    // 시계는 하나만 계속 돌리고, '마지막으로 움직인 뒤 얼마나 지났는지'로 한 칸씩 움직여요.
+    // (로켓 버튼을 연타해도 타이머가 처음으로 돌아가지 않아요)
     function startGameLoop() {
         if(gameLoop) clearInterval(gameLoop);
-        let speed = isBoosting ? BOOST_SPEED : currentBaseSpeed;
-        gameLoop = setInterval(updateGame, speed);
+        gameLoop = setInterval(() => {
+            const speed = isBoosting ? BOOST_SPEED : currentBaseSpeed;
+            const now = performance.now();
+            if (now - lastStep >= speed) { lastStep = now; updateGame(); }
+        }, 20);
     }
 
     function nextProblem() {
@@ -201,57 +341,59 @@
         }
     }
 
-    // 🚨 이벤트 발동 (수정됨: 일시정지 및 식 숨김 기능)
+    // 🚨 이벤트 발동: 잠깐 멈추고 그래프를 먼저 보여 줘요
     function triggerEvent() {
         isEventMode = true;
-        
-        // 1. 게임 루프 정지 (지렁이 멈춤!)
-        clearInterval(gameLoop); 
-        
+        clearInterval(gameLoop);
+        setBoost(false);
+        dirQueue = [];
+
         const warning = document.getElementById("warningOverlay");
         warning.style.display = "flex";
-        
-        // 2. 문제를 즉시 생성하여 우측 그래프를 먼저 보여줌 (학생이 분석할 수 있게)
         generateEventProblem();
-        
-        // 3. 2.5초 후 경고창 사라지고 다시 움직임 시작
-        setTimeout(() => { 
-            warning.style.display = "none"; 
-            startGameLoop(); 
-        }, 2500); 
+
+        setTimeout(() => {
+            warning.style.display = "none";
+            if (isGameOver) return;
+            lastStep = performance.now();   // 경고가 사라진 뒤 한 칸 시간만큼 기다렸다가 움직여요
+            startGameLoop();
+        }, 2500);
     }
 
     function generateNormalProblem() {
         const aPool = [-2, -1, 1, 2];
         currentA = aPool[Math.floor(Math.random() * aPool.length)];
-        currentP = Math.floor(Math.random() * 11) - 5; 
+        currentP = Math.floor(Math.random() * 11) - 5;
         currentQ = Math.floor(Math.random() * 11) - 5;
         updateUI();
         spawnFoods();
     }
 
+    const C_LIMIT = 9;   // 긴급 미션의 c(y절편)는 그래프(-10~10) 안에 보이도록 -9~9만 내요
     function generateEventProblem() {
         const aPool = [-2, -1, 1, 2];
-        currentA = aPool[Math.floor(Math.random() * aPool.length)];
-        currentP = Math.floor(Math.random() * 7) - 3; 
-        currentQ = Math.floor(Math.random() * 9) - 4; 
-        
-        genA = currentA;
-        genB = -2 * currentA * currentP;
-        genC = currentA * currentP * currentP + currentQ;
-        
+        do {
+            currentA = aPool[Math.floor(Math.random() * aPool.length)];
+            currentP = Math.floor(Math.random() * 7) - 3;
+            currentQ = Math.floor(Math.random() * 9) - 4;
+
+            genA = currentA;
+            genB = -2 * currentA * currentP;
+            genC = currentA * currentP * currentP + currentQ;
+        } while (Math.abs(genC) > C_LIMIT);
+
         updateUI();
         spawnFoods();
     }
 
-    // 📝 UI 업데이트 (수정됨: 이벤트 시 y = ax² + bx + c 표기)
+    // 📝 이벤트 때는 y = ax² + bx + c로만 보여 줘요 (답을 숨겨요)
     function updateUI() {
         const title = document.getElementById("graphTitle");
         const targetBox = document.getElementById("targetBox");
         const targetVar = document.getElementById("targetVar");
 
         if (isEventMode) {
-            title.innerText = "y = ax² + bx + c"; // 식에 답을 보여주지 않음!
+            title.innerText = "y = ax² + bx + c";
             targetBox.classList.add("event");
             targetVar.innerText = eventStages[stage];
         } else {
@@ -264,31 +406,52 @@
 
     function drawMathGraph() {
         const w = graphCanvas.width; const h = graphCanvas.height;
-        const limit = 10; const scale = w / (limit * 2); 
-        
+        if (!w) return;
+        const k = w / 300;   // 원래 300px 기준 → 지금 크기 비율
+        const limit = 10; const scale = w / (limit * 2);
+
         graphCtx.clearRect(0, 0, w, h);
-        graphCtx.lineWidth = 1;
-        for(let i = -limit; i <= limit; i++) {
-            graphCtx.strokeStyle = (i % 5 === 0) ? "#adb5bd" : "#f1f3f5"; 
-            let px = w/2 + i*scale; let py = h/2 - i*scale;
-            graphCtx.beginPath(); graphCtx.moveTo(px, 0); graphCtx.lineTo(px, h); graphCtx.stroke();
-            graphCtx.beginPath(); graphCtx.moveTo(0, py); graphCtx.lineTo(w, py); graphCtx.stroke();
+        // 1단위 선 → 5단위 선(더 굵고 진하게) 순서로 그려요
+        for (const major of [false, true]) {
+            graphCtx.strokeStyle = major ? "#8d969e" : "#ced4da";
+            graphCtx.lineWidth = major ? Math.max(2, 1.8 * k) : Math.max(1, 0.9 * k);
+            graphCtx.beginPath();
+            for(let i = -limit; i <= limit; i++) {
+                if (i === 0 || (i % 5 === 0) !== major) continue;
+                let px = w/2 + i*scale; let py = h/2 - i*scale;
+                graphCtx.moveTo(px, 0); graphCtx.lineTo(px, h);
+                graphCtx.moveTo(0, py); graphCtx.lineTo(w, py);
+            }
+            graphCtx.stroke();
         }
-        graphCtx.strokeStyle = "#495057"; graphCtx.lineWidth = 2;
+        graphCtx.strokeStyle = "#343a40"; graphCtx.lineWidth = 2.6 * k;
         graphCtx.beginPath(); graphCtx.moveTo(0, h/2); graphCtx.lineTo(w, h/2);
         graphCtx.moveTo(w/2, 0); graphCtx.lineTo(w/2, h); graphCtx.stroke();
 
-        graphCtx.fillStyle = "#212529"; graphCtx.font = "bold 12px Arial";
-        graphCtx.textAlign = "center"; graphCtx.textBaseline = "middle";
-        for(let i = -limit; i <= limit; i+=5) { 
-             if(i===0) continue;
-             graphCtx.fillText(i, w/2 + i*scale, h/2 + 15);
-             graphCtx.fillText(i, w/2 - 15, h/2 - i*scale);
+        // 눈금 숫자: 가장자리(±10)는 잘리지 않게 안쪽으로 붙여요
+        graphCtx.fillStyle = "#212529"; graphCtx.font = `bold ${Math.round(12 * k)}px ${FONT}`;
+        graphCtx.strokeStyle = "white"; graphCtx.lineWidth = 3.5 * k; graphCtx.lineJoin = "round";
+        const label = (t, x, y) => { graphCtx.strokeText(t, x, y); graphCtx.fillText(t, x, y); };   // 흰 테두리로 선 위에서도 또렷하게
+        const off = 13 * k, edge = 3 * k;
+        for(let i = -limit; i <= limit; i += 5) {
+            if(i === 0) continue;
+            // x축
+            graphCtx.textBaseline = "middle";
+            graphCtx.textAlign = i === -limit ? "left" : i === limit ? "right" : "center";
+            const tx = i === -limit ? edge : i === limit ? w - edge : w/2 + i*scale;
+            label(i, tx, h/2 + off);
+            // y축
+            graphCtx.textAlign = "right";
+            graphCtx.textBaseline = i === limit ? "top" : i === -limit ? "bottom" : "middle";
+            const ty = i === limit ? edge : i === -limit ? h - edge : h/2 - i*scale;
+            label(i, w/2 - 5 * k, ty);
         }
-        graphCtx.fillText("0", w/2 - 10, h/2 + 15);
-        
-        graphCtx.strokeStyle = isEventMode ? "#7209b7" : "#e63946"; 
-        graphCtx.lineWidth = 4; graphCtx.beginPath();
+        graphCtx.textAlign = "right"; graphCtx.textBaseline = "middle";
+        label("0", w/2 - 5 * k, h/2 + off);
+
+        if (currentA === undefined) return;
+        graphCtx.strokeStyle = isEventMode ? "#7209b7" : "#e63946";
+        graphCtx.lineWidth = 4 * k; graphCtx.beginPath();
         for(let px = 0; px <= w; px += 2) {
             let mathX = (px - w/2) / scale;
             let mathY = currentA * Math.pow(mathX - currentP, 2) + currentQ;
@@ -296,6 +459,18 @@
             if(px === 0) graphCtx.moveTo(px, py); else graphCtx.lineTo(px, py);
         }
         graphCtx.stroke();
+    }
+
+    // 지렁이 머리 근처·진행 방향 바로 앞에는 먹이를 놓지 않아요 (피할 수 없는 오답 방지)
+    function tooCloseToHead(x, y, strict) {
+        if (!snake.length) return false;
+        const h = snake[0];
+        const dir = dirQueue.length ? dirQueue[dirQueue.length - 1] : { x: dx, y: dy };
+        if (Math.abs(x - h.x) + Math.abs(y - h.y) <= (strict ? 3 : 1)) return true;
+        if (strict) {
+            for (let k = 1; k <= 5; k++) if (h.x + dir.x * k === x && h.y + dir.y * k === y) return true;
+        }
+        return false;
     }
 
     function spawnFoods() {
@@ -309,9 +484,9 @@
             do { wrong2 = correctVal + Math.floor(Math.random()*10) - 5; } while(wrong2 === correctVal || wrong2 === wrong1);
             vals = [{v: correctVal, c: true}, {v: wrong1, c: false}, {v: wrong2, c: false}];
         } else {
-            if (stage === 0) { 
+            if (stage === 0) {
                 vals = [{v: "+", c: currentA > 0}, {v: "-", c: currentA < 0}];
-            } else { 
+            } else {
                 correctVal = (stage === 1) ? currentP : currentQ;
                 let w1, w2;
                 const range = 6;
@@ -320,31 +495,47 @@
                 vals = [{v: correctVal, c: true}, {v: w1, c: false}, {v: w2, c: false}];
             }
         }
-        
+
+        // 긴급 미션 먹이는 큰 수도 잘 보이게 2×2칸 크기의 큰 동전이에요 (네 칸 중 어디에 닿아도 먹어요)
+        const size = isEventMode ? 2 : 1;
         vals.forEach(item => {
-            let fx, fy, occupied;
+            let fx, fy, occupied, tries = 0;
             do {
                 occupied = false;
-                fx = Math.floor(Math.random() * (tileCount - 2)) + 1;
-                fy = Math.floor(Math.random() * (tileCount - 2)) + 1;
-                for(let s of snake) if(s.x === fx && s.y === fy) occupied = true;
-                for(let f of foods) if(f.x === fx && f.y === fy) occupied = true;
-            } while(occupied);
-            foods.push({x: fx, y: fy, val: item.v, isCorrect: item.c});
+                fx = Math.floor(Math.random() * (tileCount - 1 - size)) + 1;
+                fy = Math.floor(Math.random() * (tileCount - 1 - size)) + 1;
+                const strict = tries < 300;
+                for (let ox = 0; ox < size && !occupied; ox++) for (let oy = 0; oy < size && !occupied; oy++) {
+                    const cx = fx + ox, cy = fy + oy;
+                    for(let s of snake) if(s.x === cx && s.y === cy) occupied = true;
+                    if (foodAt(cx, cy) !== -1) occupied = true;
+                    if (!occupied && tooCloseToHead(cx, cy, strict)) occupied = true;
+                }
+                tries++;
+            } while(occupied && tries < 1000);
+            foods.push({x: fx, y: fy, size: size, val: item.v, isCorrect: item.c});
         });
+    }
+
+    // (x, y) 칸에 있는 먹이 번호 (없으면 -1)
+    function foodAt(x, y) {
+        return foods.findIndex(f => x >= f.x && x < f.x + (f.size || 1) && y >= f.y && y < f.y + (f.size || 1));
     }
 
     function updateGame() {
         if(isGameOver) return;
-        dx = nextDx; dy = nextDy;
+        if (dirQueue.length) { const d = dirQueue.shift(); dx = d.x; dy = d.y; }
         let head = {x: snake[0].x + dx, y: snake[0].y + dy};
-        
+        prevSnake = snake.map(p => ({...p}));
+        movedAt = performance.now();
+        slideMs = Math.min(140, (isBoosting ? BOOST_SPEED : currentBaseSpeed) * 0.75);
+
         if(head.x<0||head.x>=tileCount||head.y<0||head.y>=tileCount) { endGame("벽에 부딪혔습니다! 💥"); return; }
         for(let i=0; i<snake.length; i++) { if(head.x===snake[i].x && head.y===snake[i].y) { endGame("자기 꼬리를 물었습니다! 😵"); return; } }
-        
-        snake.unshift(head); 
-        
-        let ateIdx = foods.findIndex(f => f.x === head.x && f.y === head.y);
+
+        snake.unshift(head);
+
+        let ateIdx = foodAt(head.x, head.y);
         if(ateIdx !== -1) {
             if(foods[ateIdx].isCorrect) {
                 if(isEventMode) {
@@ -354,97 +545,251 @@
                     score += 1;
                 }
                 document.getElementById("score").innerText = score;
-                
+
                 calculateSpeed();
-                if(!isBoosting) startGameLoop(); 
 
                 stage++;
-                if(stage > 2) { 
+                if(stage > 2) {
                     problemsSolved++;
-                    nextProblem(); 
-                } else { 
-                    updateUI(); spawnFoods(); 
+                    nextProblem();
+                } else {
+                    updateUI(); spawnFoods();
                 }
             } else {
                 endGame(`오답! [ ${foods[ateIdx].val} ] 을(를) 먹었습니다. 😭`); return;
             }
         } else {
-            snake.pop(); 
+            snake.pop();
         }
         drawGame();
     }
 
     function drawGame() {
-        ctx.fillStyle = "#1a1a2e"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        const size = canvas.width;
+        if (!size) return;
+        ctx.fillStyle = "#1a1a2e"; ctx.fillRect(0, 0, size, size);
+        // 옅은 칸선: 지렁이와 먹이가 어느 칸에 있는지 보이게
+        ctx.strokeStyle = "rgba(255,255,255,0.07)"; ctx.lineWidth = Math.max(1, cell * 0.04);
+        ctx.beginPath();
+        for (let i = 1; i < tileCount; i++) {
+            ctx.moveTo(i * cell, 0); ctx.lineTo(i * cell, size);
+            ctx.moveTo(0, i * cell); ctx.lineTo(size, i * cell);
+        }
+        ctx.stroke();
         foods.forEach(f => {
-            ctx.fillStyle = isEventMode ? "#ffd60a" : "#ffb703"; 
-            ctx.beginPath(); ctx.arc(f.x*gridSize+gridSize/2, f.y*gridSize+gridSize/2, gridSize/2-2, 0, Math.PI*2); ctx.fill();
-            ctx.fillStyle = "#023047"; 
-            ctx.font = (f.val==="+"||f.val==="-") ? "bold 26px Arial" : "bold 16px Arial";
-            ctx.textAlign = "center"; ctx.textBaseline = "middle";
-            ctx.fillText(f.val, f.x*gridSize+gridSize/2, f.y*gridSize+gridSize/2);
-        });
-        for(let i=0; i<snake.length; i++) {
-            let s = snake[i];
-            if(i === 0) { 
-                ctx.fillStyle = isEventMode ? "#9b5de5" : "#06d6a0"; 
-                ctx.fillRect(s.x*gridSize, s.y*gridSize, gridSize-1, gridSize-1);
-                ctx.fillStyle = "white"; ctx.fillRect(s.x*gridSize+4, s.y*gridSize+4, 5, 5); ctx.fillRect(s.x*gridSize+15, s.y*gridSize+4, 5, 5);
-            } else { 
-                let baseColor = isEventMode ? {r:155, g:93, b:229} : {r:6, g:214, b:160};
-                let darken = i*2;
-                ctx.fillStyle = `rgb(${Math.max(0,baseColor.r-darken)}, ${Math.max(0,baseColor.g-darken)}, ${Math.max(0,baseColor.b-darken)})`;
-                ctx.fillRect(s.x*gridSize+1, s.y*gridSize+1, gridSize-3, gridSize-3);
+            const n = f.size || 1;
+            const cx = (f.x + n/2) * cell, cy = (f.y + n/2) * cell;
+            const r = n*cell/2 - cell*0.08;
+            ctx.fillStyle = isEventMode ? "#ffd60a" : "#ffb703";
+            ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2); ctx.fill();
+            if (n > 1) {   // 큰 동전 테두리
+                ctx.strokeStyle = "#e09f00"; ctx.lineWidth = cell * 0.1;
+                ctx.beginPath(); ctx.arc(cx, cy, r - cell*0.1, 0, Math.PI*2); ctx.stroke();
             }
+            ctx.fillStyle = "#023047";
+            const text = String(f.val).replace('-', '−');   // 짧은 '-' 대신 읽기 쉬운 '−'
+            const sign = (f.val === "+" || f.val === "-");
+            let fs = cell * (n > 1 ? 0.95 : sign ? 1.0 : 0.62);
+            ctx.font = `800 ${Math.round(fs)}px ${FONT}`;
+            const maxW = r * (n > 1 ? 1.4 : 1.6);   // 원(큰 동전은 테두리) 안에 들어가도록, 넘치면 글자를 줄여요
+            const tw = ctx.measureText(text).width;
+            if (tw > maxW) { fs *= maxW / tw; ctx.font = `800 ${Math.round(fs)}px ${FONT}`; }
+            ctx.textAlign = "center"; ctx.textBaseline = "middle";
+            ctx.fillText(text, cx, cy + cell * 0.03);
+        });
+        drawSnake();
+    }
+
+    /* ----- 지렁이: 칸 가운데를 잇는 부드러운 곡선 + 칸마다 동그란 마디 ----- */
+    const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+    function snakePoints() {
+        // 한 칸 움직인 직후 잠깐 동안 직전 칸 → 지금 칸으로 미끄러지게 그려요 (멈춰 있을 땐 항상 칸 한가운데)
+        const t = isGameOver ? 1 : Math.min(1, (performance.now() - movedAt) / slideMs);
+        const e = easeOut(t);
+        return snake.map((p, i) => {
+            const q = prevSnake[i] || p;
+            const x = q.x + (p.x - q.x) * e, y = q.y + (p.y - q.y) * e;
+            return { x: (x + 0.5) * cell, y: (y + 0.5) * cell };
+        });
+    }
+    /* slither.io처럼 끊김 없이 이어진 몸통.
+       칸마다 줄무늬 색이 번갈아 바뀌어서, 몸이 어느 칸들을 지나는지 셀 수 있어요. */
+    function drawSnake() {
+        if (!snake.length) return;
+        const pts = snakePoints();
+        const n = pts.length;
+        const ev = isEventMode;
+        const C = ev
+            ? { base: "#8e4fdc", stripe: "#bd8ff3", edge: "#4f2391", head: "#a46ae9", glow: "rgba(190,140,255,0.9)" }
+            : { base: "#05b587", stripe: "#52efc3", edge: "#03694f", head: "#10d6a3", glow: "rgba(80,255,200,0.9)" };
+
+        // 칸마다 몸통 조각(band): 앞 칸과의 중간점 → 이 칸 가운데(굽는 곳) → 뒤 칸과의 중간점
+        const mid = (p, q) => ({ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 });
+        const bands = [];
+        if (n === 1) bands.push([pts[0], pts[0]]);
+        else {
+            bands.push([pts[0], mid(pts[0], pts[1])]);
+            for (let i = 1; i < n - 1; i++) {
+                const s0 = mid(pts[i - 1], pts[i]), c = pts[i], s1 = mid(pts[i], pts[i + 1]);
+                const seg = [];
+                for (let k = 0; k <= 8; k++) {   // 2차 곡선을 잘게 나눠 부드럽게 굽혀요
+                    const t = k / 8, u = 1 - t;
+                    seg.push({ x: u*u*s0.x + 2*u*t*c.x + t*t*s1.x, y: u*u*s0.y + 2*u*t*c.y + t*t*s1.y });
+                }
+                bands.push(seg);
+            }
+            bands.push([mid(pts[n - 2], pts[n - 1]), pts[n - 1]]);
+        }
+        // 굵기: 몸은 일정하고 꼬리 끝 몇 칸만 가늘어져요
+        const W = cell * 0.76, T = Math.min(5, n - 1);
+        const width = (i) => (T > 0 && i > n - 1 - T) ? W * (0.45 + 0.55 * (n - 1 - i) / T) : W;
+        const strokeBand = (i, w, color, cap) => {
+            const seg = bands[i];
+            ctx.lineCap = cap || "round"; ctx.lineJoin = "round";
+            ctx.strokeStyle = color; ctx.lineWidth = w;
+            ctx.beginPath(); ctx.moveTo(seg[0].x, seg[0].y);
+            for (let k = 1; k < seg.length; k++) ctx.lineTo(seg[k].x, seg[k].y);
+            if (seg.length === 2 && seg[0].x === seg[1].x && seg[0].y === seg[1].y) ctx.lineTo(seg[0].x + 0.01, seg[0].y);
+            ctx.stroke();
+        };
+
+        // 1) 테두리 (🚀 부스트 중에는 빛나요)
+        ctx.save();
+        if (isBoosting && !isGameOver) { ctx.shadowColor = C.glow; ctx.shadowBlur = cell * 0.9; }
+        for (let i = n - 1; i >= 0; i--) strokeBand(i, width(i) + cell * 0.12, C.edge);
+        ctx.restore();
+        // 2) 몸통 바탕색 (끊김 없이)
+        for (let i = n - 1; i >= 0; i--) strokeBand(i, width(i), C.base);
+        // 3) 칸마다 번갈아 밝은 줄무늬
+        for (let i = 1; i < n; i += 2) strokeBand(i, width(i), C.stripe, "butt");
+        // 4) 가운데 윤기
+        for (let i = n - 1; i >= 1; i--) strokeBand(i, width(i) * 0.26, "rgba(255,255,255,0.16)");
+
+        // 머리: 몸보다 조금 크고, 큰 눈이 가는 방향을 봐요
+        const h = pts[0];
+        let vx = dx, vy = dy;
+        if (snake.length > 1 && (snake[0].x !== snake[1].x || snake[0].y !== snake[1].y)) { vx = snake[0].x - snake[1].x; vy = snake[0].y - snake[1].y; }
+        const hr = cell * 0.5;
+        ctx.save();
+        if (isBoosting && !isGameOver) { ctx.shadowColor = C.glow; ctx.shadowBlur = cell * 0.9; }
+        ctx.fillStyle = C.edge; ctx.beginPath(); ctx.arc(h.x, h.y, hr + cell * 0.06, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+        ctx.fillStyle = C.head; ctx.beginPath(); ctx.arc(h.x, h.y, hr, 0, Math.PI * 2); ctx.fill();
+        const px = -vy, py = vx;   // 옆 방향
+        for (const side of [-1, 1]) {
+            const ex = h.x + vx * hr * 0.3 + px * side * hr * 0.45;
+            const ey = h.y + vy * hr * 0.3 + py * side * hr * 0.45;
+            ctx.fillStyle = "white"; ctx.beginPath(); ctx.arc(ex, ey, hr * 0.33, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = "#111"; ctx.beginPath(); ctx.arc(ex + vx * hr * 0.13, ey + vy * hr * 0.13, hr * 0.17, 0, Math.PI * 2); ctx.fill();
         }
     }
 
     function resetGame() {
         snake = [ {x: 10, y: 10}, {x: 10, y: 11}, {x: 10, y: 12} ];
         score = 3; document.getElementById("score").innerText = score;
-        dx = 0; dy = -1; nextDx = 0; nextDy = -1;
-        isBoosting = false; problemsSolved = 0; isEventMode = false;
+        dx = 0; dy = -1; dirQueue = []; prevSnake = []; movedAt = 0;
+        setBoost(false); problemsSolved = 0; isEventMode = false;
         document.getElementById("warningOverlay").style.display = "none";
         document.getElementById("overlay").style.display = "none";
-        
-        calculateSpeed(); 
+
+        calculateSpeed();
         nextProblem();
         isGameOver = false;
-        document.getElementById("overlay").style.display = "none"; // 강제 해제
+        lastStep = performance.now();
+        drawGame();
         startGameLoop();
     }
 
     function endGame(msg) {
         isGameOver = true; clearInterval(gameLoop);
+        setBoost(false);
+        drawGame();
+
+        let isNewLocal = false;
+        if (score > localBest) { localBest = score; isNewLocal = true; try { localStorage.setItem(BEST_KEY, String(score)); } catch (e) {} }
+
         document.getElementById("overTitle").innerText = "게임 오버! 💀";
-        document.getElementById("overDesc").innerHTML = `${msg}<br>최종 길이: <b>${score}</b> 🐛<br>(길수록 빨라집니다!)`;
+        const desc = document.getElementById("overDesc");
+        desc.innerHTML = `${msg}<br>최종 길이: <b>${score}</b> 🐛<br><span id="bestLine"></span>`;
+        const bestLine = document.getElementById("bestLine");
+        document.getElementById("startBtn").textContent = "다시 하기 🔄";
         document.getElementById("overlay").style.display = "flex";
-        isBoosting = false; document.getElementById("btnBoost").classList.remove("active");
-        // 수학 탐구 월드: 가장 긴 지렁이 길이를 선생님께 보내요
-        if (typeof EMWActivity !== 'undefined') EMWActivity.submitBest('지렁이 길이', score);
+
+        if (loggedInStudent() && typeof EMWActivity !== 'undefined') {
+            // 수학 탐구 월드: 가장 긴 지렁이 길이를 선생님께 보내요
+            bestLine.textContent = '최고 기록 확인 중…';
+            EMWActivity.submitBest('지렁이 길이', score).then((res) => {
+                if (res && res.ok) {
+                    const best = Math.max(Number(res.best) || 0, score);
+                    showBest(best);
+                    bestLine.innerHTML = res.improved ? '<span class="newbest">🏆 새 최고 기록!</span>' : `내 최고 기록: <b>${best}</b>`;
+                } else {
+                    bestLine.textContent = '';
+                }
+            });
+        } else {
+            showBest(localBest);
+            bestLine.innerHTML = isNewLocal ? '<span class="newbest">🏆 새 최고 기록!</span>' : `최고 기록: <b>${localBest}</b>`;
+            if (typeof EMWActivity !== 'undefined') EMWActivity.submitBest('지렁이 길이', score);   // 선생님 계정·로그아웃 안내는 사이트가 띄워요
+        }
     }
 
-    function changeDir(newDx, newDy) {
-        if (dx !== 0 && newDy !== 0) { nextDx = 0; nextDy = newDy; }
-        if (dy !== 0 && newDx !== 0) { nextDx = newDx; nextDy = 0; }
-        if (dx === 0 && dy === 0) { nextDx = newDx; nextDy = newDy; }
+    /* ================= 조작 ================= */
+    function changeDir(nx, ny) {
+        if (isGameOver) return;
+        const last = dirQueue.length ? dirQueue[dirQueue.length - 1] : { x: dx, y: dy };
+        if (nx === last.x && ny === last.y) return;          // 같은 방향
+        if (nx === -last.x && ny === -last.y) return;        // 정반대로는 못 돌아요
+        if (dirQueue.length >= 2) return;
+        dirQueue.push({ x: nx, y: ny });
     }
     const bindBtn = (id, ndx, ndy) => document.getElementById(id).addEventListener("pointerdown", (e)=>{e.preventDefault();changeDir(ndx, ndy);});
     bindBtn("btnUp", 0, -1); bindBtn("btnDown", 0, 1); bindBtn("btnLeft", -1, 0); bindBtn("btnRight", 1, 0);
 
     const btnBoost = document.getElementById("btnBoost");
-    const toggleBoost = (on) => {
-        if(isGameOver || document.getElementById("warningOverlay").style.display === "flex") return; // 이벤트 멈춤 중에는 부스트 불가
+    function setBoost(on) {
         isBoosting = on;
-        if(on) btnBoost.classList.add("active"); else btnBoost.classList.remove("active");
-        startGameLoop();
+        btnBoost.classList.toggle("active", on);
+        drawGame();   // 부스트 빛 켜고 끄기
+    }
+    const toggleBoost = (on) => {
+        if (on && (isGameOver || document.getElementById("warningOverlay").style.display === "flex")) return; // 이벤트 멈춤 중에는 부스트 불가
+        if (isBoosting === on) return;
+        setBoost(on);
     };
     btnBoost.addEventListener("pointerdown", (e)=>{e.preventDefault(); toggleBoost(true);});
     ["pointerup", "pointerleave", "pointercancel"].forEach(evt => btnBoost.addEventListener(evt, (e)=>{e.preventDefault(); toggleBoost(false);}));
     document.getElementById("startBtn").addEventListener("pointerdown", (e)=>{e.preventDefault(); resetGame();});
 
+    // 키보드 (크롬북·PC)
+    const KEYS = {
+        ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0],
+        w: [0, -1], s: [0, 1], a: [-1, 0], d: [1, 0], W: [0, -1], S: [0, 1], A: [-1, 0], D: [1, 0],
+    };
+    let spaceStartedGame = false;   // 스페이스바로 시작했으면 떼기 전까지는 부스트하지 않아요
+    document.addEventListener("keydown", (e) => {
+        if (KEYS[e.key]) { e.preventDefault(); changeDir(KEYS[e.key][0], KEYS[e.key][1]); return; }
+        if (e.key === " " || e.key === "Enter") {
+            e.preventDefault();
+            if (e.repeat) return;
+            if (isGameOver) {
+                if (document.getElementById("overlay").style.display === "flex") { spaceStartedGame = e.key === " "; resetGame(); }
+            } else if (e.key === " " && !spaceStartedGame) {
+                toggleBoost(true);
+            }
+        }
+    });
+    document.addEventListener("keyup", (e) => {
+        if (e.key === " ") { spaceStartedGame = false; toggleBoost(false); }
+    });
+    window.addEventListener("blur", () => toggleBoost(false));
+
     document.getElementById("overlay").style.display = "flex"; // 시작 전 대기화면
-    drawMathGraph();
+    layout();
+    (function render() {
+        if (!isGameOver && performance.now() - movedAt < slideMs + 40) drawGame();
+        requestAnimationFrame(render);
+    })();
 </script>
 </body>
 </html>
