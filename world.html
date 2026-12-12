@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=Hahmlet:wght@700&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="css/style.css?v=7">
+<link rel="stylesheet" href="css/style.css?v=8">
 <script src="js/config.js"></script>
 <!-- 활동 목록은 올릴 때마다 바로 보이도록 매번 새로 불러와요 -->
 <script>document.write('<script src="js/data.js?t=' + Date.now() + '"><\/script>');</script>
@@ -710,10 +710,111 @@
 
   /* ---------- 선생님: 게임 점수판 ---------- */
   const BOARD_REFRESH_MS = 30000;
-  const board = { app: null, grade: 0, cls: 0, timer: 0, loading: false };
+  const WIN_REFRESH_MS = 10000;     // 대전 게임: 승리 수
+  const ROOM_REFRESH_MS = 5000;     // 대전 게임: 상대를 기다리는 방
+  const ROOM_TTL_MS = 60 * 60 * 1000;
+  const board = { app: null, grade: 0, cls: 0, timer: 0, roomTimer: 0, loading: false, roomsLoading: false,
+    winsEl: null, roomsEl: null, noIndex: false };
   const boardClassKey = 'emw.boardClass';
 
-  function stopBoardTimer() { clearInterval(board.timer); board.timer = 0; }
+  function stopBoardTimer() {
+    clearInterval(board.timer);
+    clearInterval(board.roomTimer);
+    board.timer = 0;
+    board.roomTimer = 0;
+  }
+
+  /* 대전 게임은 위쪽에 '상대를 기다리는 학생', 아래쪽에 '승리 수'를 보여 줘요 */
+  function setupBoardBody() {
+    const body = els.boardBody;
+    body.textContent = '';
+    if (!board.app.rooms) {
+      board.roomsEl = null;
+      board.winsEl = body;
+      return;
+    }
+    const top = make('section', 'board-sec');
+    top.appendChild(make('h3', 'board-sec-title', '⏳ 상대를 기다리는 학생'));
+    board.roomsEl = make('div');
+    top.appendChild(board.roomsEl);
+    const bottom = make('section', 'board-sec');
+    bottom.appendChild(make('h3', 'board-sec-title', `👑 지금 ${countLabel(board.app)} 수`));
+    board.winsEl = make('div');
+    bottom.appendChild(board.winsEl);
+    body.appendChild(top);
+    body.appendChild(bottom);
+  }
+
+  function countLabel(app) {
+    return app.best === '승' ? '승리' : (app.best || '기록');
+  }
+
+  function roomWaitText(at) {
+    const m = Math.floor(Math.max(0, Date.now() - at) / 60000);
+    return m < 1 ? '방금 만들었어요' : `${m}분째 기다리는 중`;
+  }
+
+  async function fetchWaitingRooms() {
+    const base = String(board.app.rooms).replace(/\/+$/, '') + '/rooms.json';
+    if (!board.noIndex) {
+      const res = await fetch(base + '?orderBy=' + encodeURIComponent('"status"') + '&equalTo=' + encodeURIComponent('"waiting"'));
+      if (res.ok) return res.json();
+      if (res.status !== 400) throw new Error('HTTP ' + res.status);
+      board.noIndex = true;   // Firebase 규칙에 status 색인이 없으면 전체를 받아서 골라요
+    }
+    const res = await fetch(base);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return res.json();
+  }
+
+  async function loadRooms(first) {
+    if (board.roomsLoading || !board.roomsEl || !board.cls) return;
+    board.roomsLoading = true;
+    if (first) {
+      board.roomsEl.textContent = '';
+      board.roomsEl.appendChild(make('p', 'board-empty', '불러오는 중…'));
+    }
+    const wantCls = board.cls;
+    let data = null;
+    let failed = false;
+    try { data = await fetchWaitingRooms(); } catch (e) { failed = true; }
+    board.roomsLoading = false;
+    if (els.boardModal.hidden || !board.roomsEl || wantCls !== board.cls) return;
+    const box = board.roomsEl;
+    box.textContent = '';
+    if (failed) {
+      box.appendChild(make('p', 'board-empty is-err', '방 목록을 불러오지 못했어요. 인터넷 연결이나 Firebase 규칙(rooms 읽기)을 확인해 주세요.'));
+      return;
+    }
+    const prefix = String(board.grade) + String(board.cls).padStart(2, '0');
+    const list = [];
+    Object.keys(data || {}).forEach((code) => {
+      const v = data[code];
+      if (!v || v.status !== 'waiting') return;
+      if ((v.updatedAt || 0) < Date.now() - ROOM_TTL_MS) return;
+      const p = v.players || {};
+      if (!p.black || p.white || p.black.online === false) return;
+      const sid = p.black.sid ? String(p.black.sid) : '';
+      if (sid && sid.indexOf(prefix) !== 0) return;      // 다른 반 학생의 방은 빼요
+      list.push({ code, sid, name: p.black.name || '', at: v.createdAt || v.updatedAt || 0 });
+    });
+    list.sort((a, b) => a.at - b.at);
+    if (!list.length) {
+      box.appendChild(make('p', 'board-empty', '지금 상대를 기다리는 학생이 없어요.'));
+      return;
+    }
+    const ul = make('ul', 'room-list');
+    list.forEach((r) => {
+      const li = make('li', 'room-card');
+      li.appendChild(make('span', 'room-code', r.code));
+      const who = make('span', 'room-who');
+      who.appendChild(make('b', null, r.sid ? (r.name || '이름 없음') : '로그인하지 않은 학생'));
+      who.appendChild(make('span', null, (r.sid ? r.sid + ' · ' : '') + roomWaitText(r.at)));
+      li.appendChild(who);
+      ul.appendChild(li);
+    });
+    box.appendChild(ul);
+  }
 
   function openBoard(app) {
     board.app = app;
@@ -726,6 +827,8 @@
     try { last = localStorage.getItem(boardClassKey) || ''; } catch (e) { /* 무시 */ }
     els.boardClass.value = last;
     els.boardStatus.hidden = true;
+    els.boardReset.textContent = app.rooms ? `${countLabel(app)} 수 초기화` : '초기화';
+    board.noIndex = false;
     els.boardBody.textContent = '';
     els.boardBody.appendChild(make('p', 'board-empty', '반을 입력하고 보기를 누르세요.'));
     openModal(els.boardModal);
@@ -747,16 +850,21 @@
     board.cls = cls;
     try { localStorage.setItem(boardClassKey, String(cls)); } catch (e) { /* 무시 */ }
     stopBoardTimer();
+    setupBoardBody();
     loadBoard(true);
-    board.timer = setInterval(() => loadBoard(false), BOARD_REFRESH_MS);
+    board.timer = setInterval(() => loadBoard(false), board.app.rooms ? WIN_REFRESH_MS : BOARD_REFRESH_MS);
+    if (board.roomsEl) {
+      loadRooms(true);
+      board.roomTimer = setInterval(() => loadRooms(false), ROOM_REFRESH_MS);
+    }
   }
 
   async function loadBoard(first) {
     if (board.loading || !board.app || !board.cls) return;
     board.loading = true;
     if (first) {
-      els.boardBody.textContent = '';
-      els.boardBody.appendChild(make('p', 'board-empty', '불러오는 중…'));
+      board.winsEl.textContent = '';
+      board.winsEl.appendChild(make('p', 'board-empty', '불러오는 중…'));
     }
     const res = await EMW.api('getScoreboard', {
       id: session.id, token: session.token, appId: board.app.id, grade: board.grade, cls: board.cls,
@@ -766,7 +874,9 @@
     if (res.ok) {
       renderBoard(res.rows || []);
       els.boardStatus.hidden = false;
-      els.boardUpdated.textContent = `${res.updatedAt || ''}에 불러왔어요. 30초마다 자동으로 새로고침해요.`;
+      els.boardUpdated.textContent = board.app.rooms
+        ? `${res.updatedAt || ''}에 불러왔어요. 기다리는 학생은 5초, ${countLabel(board.app)} 수는 10초마다 새로고침해요.`
+        : `${res.updatedAt || ''}에 불러왔어요. 30초마다 자동으로 새로고침해요.`;
     } else if (res.error === 'AUTH' || res.error === 'FORBIDDEN') {
       expire();
     } else {
@@ -776,10 +886,12 @@
   }
 
   function renderBoard(rows) {
-    const body = els.boardBody;
+    const body = board.winsEl || els.boardBody;
     body.textContent = '';
     if (!rows.length) {
-      body.appendChild(make('p', 'board-empty', '아직 이 반에서 받은 점수가 없어요. 학생이 게임을 마치면 여기에 이름이 올라와요.'));
+      body.appendChild(make('p', 'board-empty', board.app.rooms
+        ? '아직 이긴 학생이 없어요. 학생이 대전에서 이기면 여기에 이름이 올라와요.'
+        : '아직 이 반에서 받은 점수가 없어요. 학생이 게임을 마치면 여기에 이름이 올라와요.'));
       return;
     }
     const label = board.app.best || '기록';
@@ -818,7 +930,7 @@
     const digits = els.boardClass.value.replace(/\D/g, '').slice(0, 2);
     if (digits !== els.boardClass.value) els.boardClass.value = digits;
   });
-  els.boardRefresh.addEventListener('click', () => loadBoard(false));
+  els.boardRefresh.addEventListener('click', () => { loadBoard(false); loadRooms(false); });
   els.boardClose.addEventListener('click', closeBoard);
   els.boardReset.addEventListener('click', async () => {
     if (!board.cls) return;
