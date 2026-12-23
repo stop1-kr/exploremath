@@ -46,7 +46,11 @@ const WORLD_DATA = {
   2: [
     { name: '유리수와 식의 계산', apps: [] },
     { name: '일차부등식과 연립일차방정식', apps: [] },
-    { name: '일차함수', apps: [] },
+    { name: '일차함수', apps: [
+      { id: '2-3-1', title: '🐛 일차함수 지렁이 게임', type: '게임',
+        desc: '일차함수 그래프의 기울기와 절편을 찾아 가장 긴 지렁이를 만들자!',
+        url: 'apps/2-3-1.html', collect: true, best: '지렁이 길이' },
+    ] },
     { name: '도형의 성질', apps: [] },
     { name: '도형의 닮음과 피타고라스의 정리', apps: [] },
     { name: '확률', apps: [] },
